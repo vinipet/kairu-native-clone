@@ -232,8 +232,13 @@ public class Application {
         if (summary.totalSessions() == 0) {
             System.out.println(RED + "Ontem (" + summary.date() + ") voce nao focou nada. Vergonha.󰱶" + RESET);
         } else {
-            System.out.println(CYAN + "Resumo de ontem (" + summary.date() + "): "
-                    + summary.totalMinutes() + " min | " + summary.totalSessions() + " sessões" + RESET);
+            System.out.println(CYAN + "Resumo de ontem (" + summary.date() + "):" + RESET);
+            for (var tagStat : summary.byTag()) {
+                System.out.println(CYAN + "  " + tagStat.tag() + " | " + tagStat.totalMinutes()
+                        + " min | " + tagStat.sessionCount() + " sessões" + RESET);
+            }
+            System.out.println(CYAN + "Total: " + summary.totalMinutes() + " min | "
+                    + summary.totalSessions() + " sessões" + RESET);
         }
     }
 
