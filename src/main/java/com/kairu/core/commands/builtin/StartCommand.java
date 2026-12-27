@@ -1,11 +1,13 @@
 package com.kairu.core.commands.builtin;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Scanner;
 import java.util.Set;
 
 import com.kairu.core.Bootstrap.ApplicationContext;
+import com.kairu.core.Statistics.TagQuotaService.TagQuotaStatus;
 import com.kairu.core.commands.BuiltinCommand;
 import com.kairu.core.commands.CommandResult;
 import com.kairu.core.session.SessionManager;
@@ -47,24 +49,45 @@ public class StartCommand extends BuiltinCommand {
             return CommandResult.failure(new IllegalStateException("Sessao ja iniciada."));
         }
 
+        Optional<TagQuotaStatus> suggestion = context.getQuotas().suggestNext();
+        Tag suggestedTag = suggestion.flatMap(s -> context.getTagRepository().findByName(s.tag())).orElse(null);
+
         System.out.print("\033[1m\033[31mDigite a tag da sessao:\033[0m");
 
-        Set<Tag> tags = context.getTagRepository().findAll();
+        if (suggestedTag != null) {
+            System.out.println("\n→ Sugestao: " + suggestedTag.getName());
+        }
+
+        List<Tag> tags = context.getTagRepository().findAll().stream()
+                .sorted(Comparator.comparing(Tag::getName))
+                .toList();
         if (tags.isEmpty()) {
             System.out.println("\nVazio");
         } else {
             System.out.println();
-            tags.forEach(t -> System.out.printf("- %s%n", t.getName()));
+            for (Tag t : tags) {
+                String suffix = context.getQuotas().isBlocked(t)
+                        ? " (cota atingida)"
+                        : suggestedTag != null && suggestedTag.equals(t) ? " ←"
+                        : context.getQuotas().hasPending(t) ? " *" : "";
+                System.out.printf("- %s%s%n", t.getName(), suffix);
+            }
         }
 
         String choice = scanner.nextLine().toLowerCase().trim();
-        Optional<Tag> tagEncontrada = context.getTagRepository().findByName(choice);
+        Optional<Tag> tagEncontrada = choice.isEmpty() && suggestedTag != null
+                ? Optional.of(suggestedTag)
+                : context.getTagRepository().findByName(choice);
 
         if (tagEncontrada.isEmpty()) {
             return CommandResult.failure(new IllegalArgumentException("Tag invalida."));
         }
 
         Tag tag = tagEncontrada.get();
+        if (context.getQuotas().isBlocked(tag)) {
+            return CommandResult.failure(new IllegalArgumentException(
+                    "Cota da tag '" + tag.getName() + "' ja foi atingida."));
+        }
         System.out.print("\033[1A\r\033[2K");
         System.out.println("\033[1m\033[31mQual timer utilizar?\033[0m");
 

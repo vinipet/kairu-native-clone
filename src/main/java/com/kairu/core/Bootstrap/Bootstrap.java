@@ -1,6 +1,7 @@
 package com.kairu.core.Bootstrap;
 
 import com.kairu.core.Statistics.SessionStatsService;
+import com.kairu.core.Statistics.TagQuotaService;
 import com.kairu.core.bus.EventBus;
 import com.kairu.core.bus.SimpleEventBus;
 import com.kairu.core.event.SessionCompletedEvent;
@@ -22,7 +23,9 @@ public class Bootstrap{
 
     bus.subscribeListener(SessionCompletedEvent.class, new SessionCompletedPersistenceListener(repository));
 
-    return new ApplicationContext(bus, repository, manager, tagRepository, analytics);
+    TagQuotaService quotas = new TagQuotaService(tagRepository, repository, clock);
+
+    return new ApplicationContext(bus, repository, manager, tagRepository, analytics, quotas);
   }
 
 
@@ -35,6 +38,8 @@ public class Bootstrap{
 
     bus.subscribeListener(SessionCompletedEvent.class, new SessionCompletedPersistenceListener(repository));
 
-    return new ApplicationContext(bus, repository, manager, tagRepository, analytics);
+    TagQuotaService quotas = new TagQuotaService(tagRepository, repository, clock);
+
+    return new ApplicationContext(bus, repository, manager, tagRepository, analytics, quotas);
   }
 }

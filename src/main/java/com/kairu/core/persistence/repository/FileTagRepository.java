@@ -37,6 +37,7 @@ public class FileTagRepository implements TagRepository {
         tagList = new HashSet<>();
       }
 
+      tagList.remove(tag);
       tagList.add(tag);
       String newJson = gson.toJson(tagList);
       Files.writeString(file , newJson, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);

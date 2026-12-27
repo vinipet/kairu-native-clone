@@ -147,4 +147,27 @@ class FileTagRepositoryTest {
 
         assertTrue(resultado.isEmpty());
     }
+
+    @Test
+    void save_DeveAtualizarCotasSemDuplicar_QuandoMesmoNome() {
+        repository.save(new Tag("estudo", 2, 8));
+        repository.save(new Tag("estudo", 3, null));
+
+        Set<Tag> tags = repository.findAll();
+        assertEquals(1, tags.size());
+        Tag tag = tags.iterator().next();
+        assertEquals(3, tag.getDailyQuota());
+        assertNull(tag.getWeeklyQuota());
+    }
+
+    @Test
+    void findAll_DeveLerTagsLegadasSemCota() throws IOException {
+        Files.writeString(tempFile, "[{\"name\":\"estudo\"}]");
+
+        Tag tag = repository.findByName("estudo").orElseThrow();
+
+        assertEquals("estudo", tag.getName());
+        assertNull(tag.getDailyQuota());
+        assertNull(tag.getWeeklyQuota());
+    }
 }

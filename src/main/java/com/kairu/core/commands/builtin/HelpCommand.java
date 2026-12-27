@@ -35,6 +35,7 @@ public class HelpCommand extends BuiltinCommand {
         sb.append(String.format(format, "list", "Exibe seu historico de estudos"));
         sb.append(String.format(format, "create tag", "Cria uma nova tag"));
         sb.append(String.format(format, "list tag", "Exibe todas as tags"));
+        sb.append(String.format(format, "quotas", "Define cotas de sessoes por tag"));
         sb.append(String.format(format, "analytics", "Abre o menu de analytics"));
         sb.append(String.format(format, "exit", "Sai do KAIRu"));
         sb.append("\n");

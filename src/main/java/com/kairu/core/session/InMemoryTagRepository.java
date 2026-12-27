@@ -14,8 +14,9 @@ public class InMemoryTagRepository implements TagRepository{
   public void save(Tag tag) {
     if(tag == null){
       throw new IllegalArgumentException("the argument dont can be a null type");
-    } 
-    tagRepository.add(tag); 
+    }
+    tagRepository.remove(tag);
+    tagRepository.add(tag);
   }
 
   @Override

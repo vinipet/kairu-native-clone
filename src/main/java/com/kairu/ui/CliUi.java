@@ -6,6 +6,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Scanner;
+import java.util.StringJoiner;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -41,6 +42,22 @@ public final class CliUi {
 
         if ("dev".equalsIgnoreCase(env)) {
             System.out.println(BOLD + BLUE + "KAIRU DEV VERSION" + RESET);
+        }
+
+        var quotas = context.getQuotas().getStatus();
+        if (!quotas.isEmpty()) {
+            StringJoiner tags = new StringJoiner(" | ");
+            for (var status : quotas) {
+                StringJoiner parts = new StringJoiner(" · ");
+                if (status.dailyQuota() != null) {
+                    parts.add("diaria " + status.dailyDone() + "/" + status.dailyQuota());
+                }
+                if (status.weeklyQuota() != null) {
+                    parts.add("semanal " + status.weeklyDone() + "/" + status.weeklyQuota());
+                }
+                tags.add(status.tag() + " " + parts);
+            }
+            System.out.println(CYAN + "Cotas: " + tags + RESET);
         }
 
         int streak = context.getAnalytics().getCurrentStreak();
