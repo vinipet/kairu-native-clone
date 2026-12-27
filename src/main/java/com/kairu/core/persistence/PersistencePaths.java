@@ -32,20 +32,28 @@ public class PersistencePaths {
     throw new IllegalStateException("unreachable");
   }
 
-  private static final Path BASE_DIRECTORY = Paths.get(
-        System.getProperty("user.home"),
-        ".local",
-        "share",
-        "kairu",
-        env
-  );
+  private static final Path HOME = Paths.get(System.getProperty("user.home"));
+  private static final Path DATA_DIR = HOME.resolve(".local").resolve("share").resolve("kairu").resolve(env);
+  private static final Path CONFIG_DIR = HOME.resolve(".config").resolve("kairu").resolve(env);
+
+  public static Path dataDir() {
+      return DATA_DIR;
+  }
+
+  public static Path configDir() {
+      return CONFIG_DIR;
+  }
+
+  public static Path configFile() {
+      return CONFIG_DIR.resolve("config.json");
+  }
 
   public static Path sessionsFile() {
-        return BASE_DIRECTORY.resolve("sessions.jsonl");
+        return DATA_DIR.resolve("sessions.jsonl");
   }
     
   public static Path tagFile() {
-      return BASE_DIRECTORY.resolve("tags.json");
+      return DATA_DIR.resolve("tags.json");
   }
 
 }
