@@ -31,6 +31,6 @@ build/
 
 ### VS Code ###
 .vscode/
-
+docs/
 kairu-stable.jar
 AGENTS.md

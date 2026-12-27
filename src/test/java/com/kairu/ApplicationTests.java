@@ -158,7 +158,7 @@ class ApplicationTest {
     }
 
     private void darStartComTag(String nomeTag) throws Exception {
-        String input = nomeTag + "\n";
+        String input = nomeTag + "\nclassic\n";
         System.setIn(new java.io.ByteArrayInputStream(input.getBytes()));
         Scanner testScanner = new Scanner(System.in);
         setStaticField("scanner", testScanner);

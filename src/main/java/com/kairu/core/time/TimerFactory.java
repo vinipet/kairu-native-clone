@@ -18,4 +18,8 @@ public class TimerFactory{
     return new sessionTimer(this.clock, this.bus, id);
   }
 
+  public PomodoroTimer createPomodoroTimer(UUID id, PomodoroConfig config){
+    return new PomodoroTimer(this.clock, this.bus, id, config);
+  }
+
 }

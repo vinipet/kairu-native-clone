@@ -25,6 +25,7 @@ import com.kairu.core.session.SessionRepository;
 import com.kairu.core.session.SessionRuntime;
 import com.kairu.core.session.Tag;
 import com.kairu.core.time.ManualClock;
+import com.kairu.core.time.PausableTimer;
 import com.kairu.core.time.Timer;
 import com.kairu.core.time.TimerFactory;
 import com.kairu.core.time.sessionTimer;
@@ -100,7 +101,9 @@ public class SessionFlowTest{
     
     timer.start();
     clock.advanceSeconds(1000);
-    timer.pause();
+    if (timer instanceof PausableTimer pt) {
+      pt.pause();
+    }
     timer.stop();
     
     assertEquals(1, repository.findAll().getFirst().getIntervals().size());

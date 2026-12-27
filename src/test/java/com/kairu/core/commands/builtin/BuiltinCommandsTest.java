@@ -77,7 +77,7 @@ class BuiltinCommandsTest {
 
     @Test
     void startShouldStartSessionWithValidTag() {
-        Scanner scanner = scanner("teste");
+        Scanner scanner = scanner("teste\nclassic");
         var cmd = new StartCommand(context, scanner);
 
         var result = cmd.execute(new String[]{});
@@ -99,10 +99,10 @@ class BuiltinCommandsTest {
 
     @Test
     void startShouldFailWhenSessionAlreadyRunning() {
-        Scanner s1 = scanner("teste");
+        Scanner s1 = scanner("teste\nclassic");
         new StartCommand(context, s1).execute(new String[]{});
 
-        Scanner s2 = scanner("teste");
+        Scanner s2 = scanner("teste\nclassic");
         var result = new StartCommand(context, s2).execute(new String[]{});
 
         assertFalse(result.isSuccess());
@@ -406,7 +406,7 @@ class BuiltinCommandsTest {
     // --- helpers ---
 
     private void startSessionWithTag(String tagName) {
-        Scanner scanner = scanner(tagName);
+        Scanner scanner = scanner(tagName + "\nclassic");
         new StartCommand(context, scanner).execute(new String[]{});
     }
 

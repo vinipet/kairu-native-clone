@@ -10,15 +10,11 @@ public interface Timer {
     STOPPED
   }
 
-  public void start();
+  void start();
 
-  public void pause();
-  
-  public void stop();
+  void stop();
 
-  public void resume();
+  void cancel();
 
-  public State getState();
-
-  public void cancel();
+  State getState();
 }

@@ -9,7 +9,7 @@ import com.kairu.core.event.TimerStoppedEvent;
 
 import java.util.UUID;
 
-public final class sessionTimer implements Timer{
+public final class sessionTimer implements PausableTimer{
   private State state = Timer.State.IDLE;
   private Clock clock;
   private EventBus bus;
