@@ -22,12 +22,26 @@ public class SessionManager {
   private final EventBus bus;
   private final Clock clock;
   private final TimerFactory factory;
+  private final PomodoroConfig defaultPomodoroConfig;
+  private final Duration minSessionDuration;
   private SessionRuntime currentRuntime;
 
   public SessionManager(EventBus bus, Clock clock, TimerFactory factory) {
+    this(bus, clock, factory, new PomodoroConfig(), Duration.ofMinutes(5));
+  }
+
+  public SessionManager(EventBus bus, Clock clock, TimerFactory factory, PomodoroConfig defaultPomodoroConfig) {
+    this(bus, clock, factory, defaultPomodoroConfig, Duration.ofMinutes(5));
+  }
+
+  public SessionManager(EventBus bus, Clock clock, TimerFactory factory, PomodoroConfig defaultPomodoroConfig, Duration minSessionDuration) {
     this.bus = bus;
     this.clock = clock;
     this.factory = factory;
+    this.defaultPomodoroConfig = defaultPomodoroConfig == null ? new PomodoroConfig() : defaultPomodoroConfig;
+    this.minSessionDuration = (minSessionDuration == null || minSessionDuration.isNegative() || minSessionDuration.isZero())
+        ? Duration.ofMinutes(5)
+        : minSessionDuration;
   }
 
   public void startSession(Tag tag) {
@@ -39,7 +53,7 @@ public class SessionManager {
   }
 
   public void startPomodoroSession(Tag tag) {
-    startPomodoroSession(tag, new PomodoroConfig());
+    startPomodoroSession(tag, defaultPomodoroConfig);
   }
 
   public void startPomodoroSession(Tag tag, PomodoroConfig config) {
@@ -85,7 +99,7 @@ public class SessionManager {
 
     Duration duration = currentRuntime.getDuration();
 
-    if (duration.compareTo(Duration.ofMinutes(5)) <= 0) {
+    if (duration.compareTo(minSessionDuration) <= 0) {
       return StopResult.TOO_SHORT;
     }
     currentRuntime.getTimer().stop();

@@ -63,7 +63,8 @@ public final class CliUi {
         int streak = context.getAnalytics().getCurrentStreak();
         System.out.println(YELLOW + BOLD + "󰈸 Streak: " + streak + " dia(s) 󰈸" + RESET);
 
-        LocalDate yesterday = LocalDate.now(ZoneId.systemDefault()).minusDays(1);
+        ZoneId zone = context.getConfig() != null ? context.getConfig().zoneId() : ZoneId.systemDefault();
+        LocalDate yesterday = LocalDate.now(zone).minusDays(1);
         var summary = context.getAnalytics().getDaySummary(yesterday);
         if (summary.totalSessions() == 0) {
             System.out.println(RED + "Ontem (" + summary.date() + ") voce nao focou nada. Vergonha.󰱶" + RESET);

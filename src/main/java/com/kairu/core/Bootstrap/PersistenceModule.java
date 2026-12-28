@@ -32,6 +32,6 @@ public class PersistenceModule{
   }
 
   public static ConfigRepository initializeFileConfigPersistence(Path path){
-    return new FileConfigRepository(path, GsonFactory.create());
+    return new FileConfigRepository(path);
   }
 }

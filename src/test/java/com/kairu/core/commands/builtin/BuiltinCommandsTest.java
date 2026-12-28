@@ -43,9 +43,7 @@ class BuiltinCommandsTest {
         assertTrue(data.contains("stop"));
         assertTrue(data.contains("list"));
         assertTrue(data.contains("exit"));
-        assertTrue(data.contains("create tag"));
-        assertTrue(data.contains("list tag"));
-        assertTrue(data.contains("quotas"));
+        assertTrue(data.contains("config"));
         assertTrue(data.contains("analytics"));
     }
 
@@ -375,9 +373,7 @@ class BuiltinCommandsTest {
         assertNotNull(catalog.find("pause"));
         assertNotNull(catalog.find("resume"));
         assertNotNull(catalog.find("stop"));
-        assertNotNull(catalog.find("create tag"));
-        assertNotNull(catalog.find("list tag"));
-        assertNotNull(catalog.find("quotas"));
+        assertNotNull(catalog.find("config"));
         assertNotNull(catalog.find("list"));
         assertNotNull(catalog.find("analytics"));
     }

@@ -8,5 +8,6 @@ public interface TagRepository {
   public void save(Tag tag);
   public Optional<Tag> findByName(String name);
   public Set<Tag> findAll();
+  public void deleteByName(String name);
 
 }

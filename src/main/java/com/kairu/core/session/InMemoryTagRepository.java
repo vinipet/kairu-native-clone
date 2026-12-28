@@ -34,4 +34,10 @@ public class InMemoryTagRepository implements TagRepository{
     final Set<Tag> tagList = Set.copyOf(tagRepository);
     return tagList;  
   }
+
+  @Override
+  public void deleteByName(String name) {
+    if (name == null) return;
+    tagRepository.removeIf(tag -> tag.getName().equals(name.toLowerCase().trim()));
+  }
 }

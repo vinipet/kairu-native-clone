@@ -17,9 +17,7 @@ public class CommandBootstrap {
         catalog.register(new PauseCommand(context));
         catalog.register(new ResumeCommand(context));
         catalog.register(new StopCommand(context));
-        catalog.register(new CreateTagCommand(context, scanner));
-        catalog.register(new ListTagCommand(context));
-        catalog.register(new TagQuotaCommand(context, scanner));
+        catalog.register(new ConfigCommand(context, scanner));
         catalog.register(new ListCommand(context));
         catalog.register(new AnalyticsCommand(context, scanner));
 

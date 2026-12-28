@@ -16,10 +16,16 @@ public class SessionStatsService implements StatisticsService {
 
     private final SessionRepository sessionRepository;
     private final Clock clock;
+    private final int dailyGoal;
 
     public SessionStatsService(SessionRepository sessionRepository, Clock clock) {
+        this(sessionRepository, clock, 3);
+    }
+
+    public SessionStatsService(SessionRepository sessionRepository, Clock clock, int dailyGoal) {
         this.sessionRepository = sessionRepository;
         this.clock = clock;
+        this.dailyGoal = dailyGoal > 0 ? dailyGoal : 3;
     }
 
     @Override
@@ -204,7 +210,7 @@ public class SessionStatsService implements StatisticsService {
         somaHorasDoDia += session.getTotalDuration().toHours(); 
     }
     
-    if (somaHorasDoDia >= 3 || sessions.size() >= 3) {
+    if (somaHorasDoDia >= dailyGoal || sessions.size() >= dailyGoal) {
         return true;
     }
 

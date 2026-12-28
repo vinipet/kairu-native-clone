@@ -11,7 +11,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import com.google.gson.Gson;
 import com.kairu.core.config.UserConfig;
 
 class FileConfigRepositoryTest {
@@ -24,15 +23,15 @@ class FileConfigRepositoryTest {
 
     @BeforeEach
     void setup() {
-        configFile = tempDir.resolve("dev").resolve("config.json");
-        repository = new FileConfigRepository(configFile, new Gson());
+        configFile = tempDir.resolve("dev").resolve("config");
+        repository = new FileConfigRepository(configFile);
     }
 
     @Test
     void saveCreatesConfigDirectoryLazily() {
         assertFalse(Files.exists(configFile.getParent()));
 
-        repository.save(UserConfig.defaults());
+        repository.save(UserConfig.defaults(configFile.getParent()));
 
         assertTrue(Files.exists(configFile));
         assertTrue(Files.isDirectory(configFile.getParent()));
@@ -40,13 +39,14 @@ class FileConfigRepositoryTest {
 
     @Test
     void findDoesNotCreateDirectoryOrFile() {
-        assertEquals(UserConfig.defaults(), repository.find());
+        UserConfig config = repository.find();
+        assertEquals(UserConfig.defaults(configFile.getParent()), config);
         assertFalse(Files.exists(configFile.getParent()));
     }
 
     @Test
     void saveAndFindRoundTrip() {
-        UserConfig config = new UserConfig(4, "UTC", 25, 7, 3);
+        UserConfig config = new UserConfig(4, "UTC", 25, 7, 3, 10, "/tmp/kairu-lua", "/tmp/kairu-data");
 
         repository.save(config);
 
@@ -57,20 +57,31 @@ class FileConfigRepositoryTest {
     void findFallsBackPerFieldOnMissingOrInvalidValues() throws IOException {
         Files.createDirectories(configFile.getParent());
         Files.writeString(configFile,
-                "{\"dailyGoal\":0,\"timezone\":null,\"focusMinutes\":-5,\"shortBreakMinutes\":null,\"focusCountPerCycle\":0}");
+                "dailyGoal = 0\n"
+                        + "timezone = \n"
+                        + "focusMinutes = -5\n"
+                        + "shortBreakMinutes = nope\n"
+                        + "focusCountPerCycle = 0\n"
+                        + "minSessionMinutes = -1\n"
+                        + "luaDir = \n"
+                        + "dataDir = \n");
 
-        UserConfig expected = UserConfig.defaults();
-        assertEquals(expected.dailyGoal(), repository.find().dailyGoal());
-        assertEquals(expected.timezone(), repository.find().timezone());
-        assertEquals(expected.focusMinutes(), repository.find().focusMinutes());
-        assertEquals(expected.shortBreakMinutes(), repository.find().shortBreakMinutes());
-        assertEquals(expected.focusCountPerCycle(), repository.find().focusCountPerCycle());
+        UserConfig found = repository.find();
+        UserConfig expected = UserConfig.defaults(configFile.getParent());
+        assertEquals(expected.dailyGoal(), found.dailyGoal());
+        assertEquals(expected.timezone(), found.timezone());
+        assertEquals(expected.focusMinutes(), found.focusMinutes());
+        assertEquals(expected.shortBreakMinutes(), found.shortBreakMinutes());
+        assertEquals(expected.focusCountPerCycle(), found.focusCountPerCycle());
+        assertEquals(expected.minSessionMinutes(), found.minSessionMinutes());
+        assertEquals(expected.luaDir(), found.luaDir());
+        assertEquals(expected.dataDir(), found.dataDir());
     }
 
     @Test
     void findFallsBackOnInvalidTimezoneAndKeepsValidFields() throws IOException {
         Files.createDirectories(configFile.getParent());
-        Files.writeString(configFile, "{\"dailyGoal\":5,\"timezone\":\"Marte/Marte\"}");
+        Files.writeString(configFile, "dailyGoal = 5\ntimezone = Marte/Marte\n");
 
         UserConfig config = repository.find();
 
@@ -79,10 +90,17 @@ class FileConfigRepositoryTest {
     }
 
     @Test
-    void findReturnsDefaultsOnMalformedJson() throws IOException {
-        Files.createDirectories(configFile.getParent());
-        Files.writeString(configFile, "{invalido");
+    void saveGeneratesHumanEditableConfigWithoutExtension() throws IOException {
+        repository.save(UserConfig.defaults(configFile.getParent()));
 
-        assertEquals(UserConfig.defaults(), repository.find());
+        String content = Files.readString(configFile);
+        assertTrue(content.contains("dailyGoal = 3"));
+        assertTrue(content.contains("focusMinutes = 20"));
+        assertTrue(content.contains("shortBreakMinutes = 5"));
+        assertTrue(content.contains("focusCountPerCycle = 4"));
+        assertTrue(content.contains("minSessionMinutes = 5"));
+        assertTrue(content.contains("luaDir = "));
+        assertTrue(content.contains("dataDir = "));
+        assertFalse(configFile.getFileName().toString().endsWith(".json"));
     }
 }

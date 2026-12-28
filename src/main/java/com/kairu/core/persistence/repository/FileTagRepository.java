@@ -69,4 +69,28 @@ public class FileTagRepository implements TagRepository {
             .filter(tag -> tag.getName().equalsIgnoreCase(name))  
             .findFirst();
   }
+
+  @Override
+  public void deleteByName(String name) {
+    if (name == null || name.isBlank()) {
+      return;
+    }
+    try {
+      HashSet<Tag> tagList;
+      if (Files.exists(file) && Files.size(file) > 0) {
+        String olderJson = Files.readString(file);
+        java.lang.reflect.Type typeLista = new com.google.gson.reflect.TypeToken<HashSet<Tag>>(){}.getType();
+        tagList = gson.fromJson(olderJson, typeLista);
+        if (tagList == null) tagList = new HashSet<>();
+      } else {
+        tagList = new HashSet<>();
+      }
+      String normalized = name.toLowerCase().trim();
+      tagList.removeIf(tag -> tag.getName().equals(normalized));
+      Files.createDirectories(file.getParent());
+      Files.writeString(file, gson.toJson(tagList), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+    } catch (IOException e) {
+      throw new RuntimeException("Erro ao deletar tag", e);
+    }
+  }
 }

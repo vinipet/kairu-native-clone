@@ -45,7 +45,7 @@ public class PersistencePaths {
   }
 
   public static Path configFile() {
-      return CONFIG_DIR.resolve("config.json");
+      return CONFIG_DIR.resolve("config");
   }
 
   public static Path sessionsFile() {
