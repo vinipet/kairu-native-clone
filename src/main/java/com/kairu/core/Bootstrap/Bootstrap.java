@@ -4,6 +4,7 @@ import java.nio.file.Files;
 
 import com.kairu.core.Statistics.SessionStatsService;
 import com.kairu.core.Statistics.TagQuotaService;
+import com.kairu.core.app.KairuApp;
 import com.kairu.core.bus.EventBus;
 import com.kairu.core.bus.SimpleEventBus;
 import com.kairu.core.config.ConfigRepository;
@@ -19,6 +20,10 @@ import com.kairu.core.time.RealClock;
 
 public class Bootstrap{
   
+  public static KairuApp createFileApp(){
+    return new KairuApp(createFileContext());
+  }
+
   public static ApplicationContext createFileContext(){
     ConfigRepository configRepository = PersistenceModule.initializeFileConfigPersistence(PersistencePaths.configFile());
     UserConfig config = loadOrCreateConfig(configRepository);
@@ -46,6 +51,10 @@ public class Bootstrap{
     return new ApplicationContext(bus, repository, manager, tagRepository, analytics, quotas, config, configRepository);
   }
 
+
+  public static KairuApp createInMemoryApp(Clock clock){
+    return new KairuApp(createInMemoryContext(clock));
+  }
 
   public static ApplicationContext createInMemoryContext(Clock clock){
     UserConfig config = UserConfig.defaults(PersistencePaths.configDir());

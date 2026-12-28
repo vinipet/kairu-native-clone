@@ -144,6 +144,18 @@ public class SessionRuntime implements EventListener<Event>{
     return currentStart;
   }
 
+  public UUID getSessionId() {
+      return sessionId;
+  }
+
+  public boolean isRunning() {
+      return state == State.RUNNING;
+  }
+
+  public boolean isPaused() {
+      return state == State.PAUSED;
+  }
+
   public Timer getTimer() {
       return timer;
   }
