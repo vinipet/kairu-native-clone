@@ -17,6 +17,7 @@ import com.kairu.core.persistence.sqlite.SqliteConfigRepository;
 import com.kairu.core.persistence.sqlite.SqliteDatabase;
 import com.kairu.core.persistence.sqlite.SqliteSessionRepository;
 import com.kairu.core.persistence.sqlite.SqliteTagRepository;
+import com.kairu.core.user.UserStore;
 import com.kairu.core.session.SessionCompletedPersistenceListener;
 import com.kairu.core.session.SessionManager;
 import com.kairu.core.session.SessionRepository;
@@ -31,8 +32,8 @@ public class Bootstrap{
   }
 
   public static ApplicationContext createFileContext(){
-    GlobalConfigStore global = new GlobalConfigStore(PersistencePaths.globalConfigFile());
-    String userId = global.getOrCreateActiveUserId();
+    UserStore users = new UserStore(new GlobalConfigStore(PersistencePaths.globalConfigFile()));
+    String userId = users.getOrCreateActiveUser().id();
     SqliteDatabase db = new SqliteDatabase(PersistencePaths.userDbFile(userId));
     new LegacyLocalMigrator(db).migrateIfNeeded(
         PersistencePaths.configFile(),
@@ -46,8 +47,8 @@ public class Bootstrap{
   }
 
   public static ApplicationContext createFileContext(Clock clock){
-    GlobalConfigStore global = new GlobalConfigStore(PersistencePaths.globalConfigFile());
-    String userId = global.getOrCreateActiveUserId();
+    UserStore users = new UserStore(new GlobalConfigStore(PersistencePaths.globalConfigFile()));
+    String userId = users.getOrCreateActiveUser().id();
     SqliteDatabase db = new SqliteDatabase(PersistencePaths.userDbFile(userId));
     new LegacyLocalMigrator(db).migrateIfNeeded(
         PersistencePaths.configFile(),
