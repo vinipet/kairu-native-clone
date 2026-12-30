@@ -10,7 +10,14 @@ import com.kairu.core.bus.SimpleEventBus;
 import com.kairu.core.config.ConfigRepository;
 import com.kairu.core.config.UserConfig;
 import com.kairu.core.event.SessionCompletedEvent;
+import com.kairu.core.persistence.GlobalConfigStore;
 import com.kairu.core.persistence.PersistencePaths;
+import com.kairu.core.persistence.sqlite.LegacyLocalMigrator;
+import com.kairu.core.persistence.sqlite.SqliteConfigRepository;
+import com.kairu.core.persistence.sqlite.SqliteDatabase;
+import com.kairu.core.persistence.sqlite.SqliteSessionRepository;
+import com.kairu.core.persistence.sqlite.SqliteTagRepository;
+import com.kairu.core.user.UserStore;
 import com.kairu.core.session.SessionCompletedPersistenceListener;
 import com.kairu.core.session.SessionManager;
 import com.kairu.core.session.SessionRepository;
@@ -25,23 +32,57 @@ public class Bootstrap{
   }
 
   public static ApplicationContext createFileContext(){
-    ConfigRepository configRepository = PersistenceModule.initializeFileConfigPersistence(PersistencePaths.configFile());
+    UserStore users = new UserStore(new GlobalConfigStore(PersistencePaths.globalConfigFile()));
+    String userId = users.getOrCreateActiveUser().id();
+    SqliteDatabase db = new SqliteDatabase(PersistencePaths.userDbFile(userId));
+    new LegacyLocalMigrator(db).migrateIfNeeded(
+        PersistencePaths.configFile(),
+        PersistencePaths.sessionsFile(),
+        PersistencePaths.tagFile(),
+        PersistencePaths.configDir());
+
+    ConfigRepository configRepository = new SqliteConfigRepository(db);
     UserConfig config = loadOrCreateConfig(configRepository);
-    return createFileContext(new RealClock(config.zoneId()), config, configRepository);
+    return createFileContext(new RealClock(config.zoneId()), config, configRepository, db);
   }
 
   public static ApplicationContext createFileContext(Clock clock){
-    ConfigRepository configRepository = PersistenceModule.initializeFileConfigPersistence(PersistencePaths.configFile());
+    UserStore users = new UserStore(new GlobalConfigStore(PersistencePaths.globalConfigFile()));
+    String userId = users.getOrCreateActiveUser().id();
+    SqliteDatabase db = new SqliteDatabase(PersistencePaths.userDbFile(userId));
+    new LegacyLocalMigrator(db).migrateIfNeeded(
+        PersistencePaths.configFile(),
+        PersistencePaths.sessionsFile(),
+        PersistencePaths.tagFile(),
+        PersistencePaths.configDir());
+
+    ConfigRepository configRepository = new SqliteConfigRepository(db);
     UserConfig config = loadOrCreateConfig(configRepository);
-    return createFileContext(clock, config, configRepository);
+    return createFileContext(clock, config, configRepository, db);
   }
 
   public static ApplicationContext createFileContext(Clock clock, UserConfig config, ConfigRepository configRepository){
+    // legado: usado por testes antigos; cria DB temporário em memória não suportado aqui.
+    // Mantém caminho antigo baseado em arquivos se chamado diretamente.
     EventBus bus = new SimpleEventBus();
     java.nio.file.Path dataDir = config.dataDirPath();
     SessionRepository repository =  PersistenceModule.initializeFileSessionPersistence(dataDir.resolve("sessions.jsonl"));
     SessionManager manager = CoreModule.createCore(bus, clock, config);
     TagRepository tagRepository = PersistenceModule.initializeFileTagPersistence(dataDir.resolve("tags.json"));
+    SessionStatsService analytics = new SessionStatsService(repository, clock, config.dailyGoal());
+
+    bus.subscribeListener(SessionCompletedEvent.class, new SessionCompletedPersistenceListener(repository));
+
+    TagQuotaService quotas = new TagQuotaService(tagRepository, repository, clock);
+
+    return new ApplicationContext(bus, repository, manager, tagRepository, analytics, quotas, config, configRepository);
+  }
+
+  private static ApplicationContext createFileContext(Clock clock, UserConfig config, ConfigRepository configRepository, SqliteDatabase db){
+    EventBus bus = new SimpleEventBus();
+    SessionRepository repository = new SqliteSessionRepository(db);
+    SessionManager manager = CoreModule.createCore(bus, clock, config);
+    TagRepository tagRepository = new SqliteTagRepository(db);
     SessionStatsService analytics = new SessionStatsService(repository, clock, config.dailyGoal());
 
     bus.subscribeListener(SessionCompletedEvent.class, new SessionCompletedPersistenceListener(repository));
@@ -77,9 +118,7 @@ public class Bootstrap{
 
   private static UserConfig loadOrCreateConfig(ConfigRepository configRepository) {
     UserConfig config = configRepository.find();
-    if (!Files.exists(PersistencePaths.configFile())) {
-      configRepository.save(config);
-    }
+    configRepository.save(config);
     return config;
   }
 }
