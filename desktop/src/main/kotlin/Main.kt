@@ -698,41 +698,58 @@ private fun TagDeckTable(
 @Composable
 private fun HeatmapCalendar(minutesByDay: Map<LocalDate, Long>, today: LocalDate) {
     val weeks = 26
-    val start = today.minusDays((weeks * 7 - 1).toLong())
-    val startAligned = start.minusDays((start.dayOfWeek.value - 1).toLong())
+    val currentWeekMonday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+    val startAligned = currentWeekMonday.minusDays(((weeks - 1) * 7).toLong())
+    val hmCellSize = 15.dp
+    val hmGap = 4.dp
+    val hmLabelWidth = 28.dp
+    val hmLabelGap = 8.dp
 
     Column(
-        modifier = Modifier.fillMaxWidth().background(KairuMantle, RoundedCornerShape(6.dp)).padding(16.dp),
+        modifier = Modifier.fillMaxWidth().background(KairuBg).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(modifier = Modifier.horizontalScroll(rememberScrollState())) {
-            for (w in 0 until weeks) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    for (d in 0 until 7) {
-                        val date = startAligned.plusDays((w * 7 + d).toLong())
-                        val future = date.isAfter(today)
-                        val minutes = minutesByDay[date] ?: 0L
-                        val level = when {
-                            future || minutes == 0L -> 0
-                            minutes < 30 -> 1
-                            minutes < 60 -> 2
-                            minutes < 120 -> 3
-                            else -> 4
-                        }
-                        Box(
-                            modifier = Modifier
-                                .size(14.dp)
-                                .background(if (future) KairuMantle else HeatmapColors[level], RoundedCornerShape(2.dp))
-                        )
+        Row {
+            Column(verticalArrangement = Arrangement.spacedBy(hmGap)) {
+                HeatmapDayLabels.forEach { label ->
+                    Box(
+                        modifier = Modifier.width(hmLabelWidth).height(hmCellSize),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Text(label, color = KairuMuted, fontSize = 9.sp, maxLines = 1, softWrap = false)
                     }
                 }
-                Spacer(Modifier.width(3.dp))
+            }
+            Spacer(Modifier.width(hmLabelGap))
+            Row(horizontalArrangement = Arrangement.spacedBy(hmGap)) {
+                for (w in 0 until weeks) {
+                    Column(verticalArrangement = Arrangement.spacedBy(hmGap)) {
+                        for (d in 0 until 7) {
+                            val date = startAligned.plusDays((w * 7 + d).toLong())
+                            val future = date.isAfter(today)
+                            val minutes = minutesByDay[date] ?: 0L
+                            val level = when {
+                                future || minutes == 0L -> 0
+                                minutes < 30 -> 1
+                                minutes < 60 -> 2
+                                minutes < 120 -> 3
+                                else -> 4
+                            }
+                            HeatmapDayCell(
+                                date = date,
+                                minutes = minutes,
+                                cellColor = HeatmapColors[level],
+                                cellSize = hmCellSize,
+                                empty = future
+                            )
+                        }
+                    }
+                }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("Últimos 6 meses", color = KairuMuted, fontSize = 11.sp)
-            Text(today.year.toString(), color = KairuSubtext, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Últimos 6 meses · ${today.year}", color = KairuMuted, fontSize = 11.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("menos", color = KairuMuted, fontSize = 11.sp)
                 Spacer(Modifier.width(3.dp))
