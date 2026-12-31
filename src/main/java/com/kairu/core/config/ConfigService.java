@@ -25,27 +25,27 @@ public class ConfigService {
 
     public UserConfig updateDailyGoal(int value) {
         UserConfig c = current();
-        return save(new UserConfig(requirePositive(value, "dailyGoal"), c.timezone(), c.focusMinutes(), c.shortBreakMinutes(), c.focusCountPerCycle(), c.minSessionMinutes(), c.luaDir(), c.dataDir()));
+        return save(new UserConfig(requirePositive(value, "dailyGoal"), c.timezone(), c.focusMinutes(), c.shortBreakMinutes(), c.focusCountPerCycle(), c.minSessionMinutes(), c.luaDir()));
     }
 
     public UserConfig updateFocusMinutes(int value) {
         UserConfig c = current();
-        return save(new UserConfig(c.dailyGoal(), c.timezone(), requirePositive(value, "focusMinutes"), c.shortBreakMinutes(), c.focusCountPerCycle(), c.minSessionMinutes(), c.luaDir(), c.dataDir()));
+        return save(new UserConfig(c.dailyGoal(), c.timezone(), requirePositive(value, "focusMinutes"), c.shortBreakMinutes(), c.focusCountPerCycle(), c.minSessionMinutes(), c.luaDir()));
     }
 
     public UserConfig updateShortBreakMinutes(int value) {
         UserConfig c = current();
-        return save(new UserConfig(c.dailyGoal(), c.timezone(), c.focusMinutes(), requirePositive(value, "shortBreakMinutes"), c.focusCountPerCycle(), c.minSessionMinutes(), c.luaDir(), c.dataDir()));
+        return save(new UserConfig(c.dailyGoal(), c.timezone(), c.focusMinutes(), requirePositive(value, "shortBreakMinutes"), c.focusCountPerCycle(), c.minSessionMinutes(), c.luaDir()));
     }
 
     public UserConfig updateFocusCountPerCycle(int value) {
         UserConfig c = current();
-        return save(new UserConfig(c.dailyGoal(), c.timezone(), c.focusMinutes(), c.shortBreakMinutes(), requirePositive(value, "focusCountPerCycle"), c.minSessionMinutes(), c.luaDir(), c.dataDir()));
+        return save(new UserConfig(c.dailyGoal(), c.timezone(), c.focusMinutes(), c.shortBreakMinutes(), requirePositive(value, "focusCountPerCycle"), c.minSessionMinutes(), c.luaDir()));
     }
 
     public UserConfig updateMinSessionMinutes(int value) {
         UserConfig c = current();
-        return save(new UserConfig(c.dailyGoal(), c.timezone(), c.focusMinutes(), c.shortBreakMinutes(), c.focusCountPerCycle(), requirePositive(value, "minSessionMinutes"), c.luaDir(), c.dataDir()));
+        return save(new UserConfig(c.dailyGoal(), c.timezone(), c.focusMinutes(), c.shortBreakMinutes(), c.focusCountPerCycle(), requirePositive(value, "minSessionMinutes"), c.luaDir()));
     }
 
     public UserConfig updateTimezone(String timezone) {
@@ -55,7 +55,7 @@ public class ConfigService {
         }
         try {
             ZoneId zone = ZoneId.of(timezone.trim());
-            return save(new UserConfig(c.dailyGoal(), zone.getId(), c.focusMinutes(), c.shortBreakMinutes(), c.focusCountPerCycle(), c.minSessionMinutes(), c.luaDir(), c.dataDir()));
+            return save(new UserConfig(c.dailyGoal(), zone.getId(), c.focusMinutes(), c.shortBreakMinutes(), c.focusCountPerCycle(), c.minSessionMinutes(), c.luaDir()));
         } catch (DateTimeException e) {
             throw new IllegalArgumentException("timezone invalido");
         }
@@ -64,13 +64,7 @@ public class ConfigService {
     public UserConfig updateLuaDir(String luaDir) {
         UserConfig c = current();
         String value = requirePath(luaDir, "luaDir");
-        return save(new UserConfig(c.dailyGoal(), c.timezone(), c.focusMinutes(), c.shortBreakMinutes(), c.focusCountPerCycle(), c.minSessionMinutes(), value, c.dataDir()));
-    }
-
-    public UserConfig updateDataDir(String dataDir) {
-        UserConfig c = current();
-        String value = requirePath(dataDir, "dataDir");
-        return save(new UserConfig(c.dailyGoal(), c.timezone(), c.focusMinutes(), c.shortBreakMinutes(), c.focusCountPerCycle(), c.minSessionMinutes(), c.luaDir(), value));
+        return save(new UserConfig(c.dailyGoal(), c.timezone(), c.focusMinutes(), c.shortBreakMinutes(), c.focusCountPerCycle(), c.minSessionMinutes(), value));
     }
 
     private UserConfig save(UserConfig config) {

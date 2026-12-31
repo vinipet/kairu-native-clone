@@ -32,7 +32,7 @@ class LegacyLocalMigratorTest {
         Path tagsFile = tempDir.resolve("tags.json");
         Path configDir = tempDir.resolve("cfg");
 
-        UserConfig legacyConfig = new UserConfig(6, "UTC", 40, 8, 3, 12, "/tmp/lua", tempDir.toString());
+        UserConfig legacyConfig = new UserConfig(6, "UTC", 40, 8, 3, 12, "/tmp/lua");
         new FileConfigRepository(configFile).save(legacyConfig);
 
         FileTagRepository legacyTags = new FileTagRepository(tagsFile, GsonFactory.create());
@@ -72,7 +72,7 @@ class LegacyLocalMigratorTest {
 
         // segunda execução não duplica nem sobrescreve config já alterada no DB
         SqliteConfigRepository sqliteConfig = new SqliteConfigRepository(db);
-        UserConfig changed = new UserConfig(2, "UTC", 25, 5, 4, 5, "/tmp/lua", tempDir.toString());
+        UserConfig changed = new UserConfig(2, "UTC", 25, 5, 4, 5, "/tmp/lua");
         sqliteConfig.save(changed);
         migrator.migrateIfNeeded(configFile, sessionsFile, tagsFile, configDir);
 

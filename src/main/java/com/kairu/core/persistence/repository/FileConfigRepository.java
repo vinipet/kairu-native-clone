@@ -58,8 +58,7 @@ public class FileConfigRepository implements ConfigRepository {
                 positiveInt(values.get("shortBreakMinutes"), defaults.shortBreakMinutes(), "shortBreakMinutes"),
                 positiveInt(values.get("focusCountPerCycle"), defaults.focusCountPerCycle(), "focusCountPerCycle"),
                 positiveInt(values.get("minSessionMinutes"), defaults.minSessionMinutes(), "minSessionMinutes"),
-                resolvePath(values.get("luaDir"), defaults.luaDir()),
-                resolvePath(values.get("dataDir"), defaults.dataDir()));
+                resolvePath(values.get("luaDir"), defaults.luaDir()));
     }
 
     @Override
@@ -70,15 +69,13 @@ public class FileConfigRepository implements ConfigRepository {
         String content = "# kairu config\n"
                 + "# arquivo gerado automaticamente; edite os valores ou use o menu config no app\n"
                 + "# luaDir aponta para a pasta de mods lua (pode ficar fora desta pasta)\n"
-                + "# dataDir guarda sessions/tags (mude com cuidado; nao migra dados automaticamente)\n"
                 + "dailyGoal = " + config.dailyGoal() + "\n"
                 + "timezone = " + config.timezone() + "\n"
                 + "focusMinutes = " + config.focusMinutes() + "\n"
                 + "shortBreakMinutes = " + config.shortBreakMinutes() + "\n"
                 + "focusCountPerCycle = " + config.focusCountPerCycle() + "\n"
                 + "minSessionMinutes = " + config.minSessionMinutes() + "\n"
-                + "luaDir = " + config.luaDir() + "\n"
-                + "dataDir = " + config.dataDir() + "\n";
+                + "luaDir = " + config.luaDir() + "\n";
         try {
             Files.createDirectories(file.getParent());
             Files.writeString(file, content, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);

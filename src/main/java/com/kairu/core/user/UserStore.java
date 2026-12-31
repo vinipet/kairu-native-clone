@@ -25,11 +25,11 @@ public final class UserStore {
     private final Path usersDir;
 
     public UserStore() {
-        this(new GlobalConfigStore(PersistencePaths.globalConfigFile()), PersistencePaths.usersDir());
+        this(new GlobalConfigStore(PersistencePaths.globalConfigFile()));
     }
 
     public UserStore(GlobalConfigStore global) {
-        this(global, PersistencePaths.usersDir());
+        this(global, null);
     }
 
     public UserStore(GlobalConfigStore global, Path usersDir) {
@@ -51,7 +51,7 @@ public final class UserStore {
         Path profile = profileFile(id);
         if (!Files.exists(profile)) {
             // compat: DB existe mas profile não (migração antiga)
-            if (Files.exists(usersDir.resolve(id).resolve("kairu.db"))) {
+            if (Files.exists(usersDir().resolve(id).resolve("kairu.db"))) {
                 return Optional.of(createProfile(id, "local", Instant.now()));
             }
             return Optional.empty();
@@ -61,9 +61,9 @@ public final class UserStore {
 
     public List<UserProfile> listUsers() {
         List<UserProfile> users = new ArrayList<>();
-        if (Files.exists(usersDir)) {
+        if (Files.exists(usersDir())) {
             try {
-                try (var stream = Files.list(usersDir)) {
+                try (var stream = Files.list(usersDir())) {
                     stream.filter(Files::isDirectory).forEach(dir -> {
                         String id = dir.getFileName().toString();
                         findById(id).ifPresent(users::add);
@@ -90,7 +90,7 @@ public final class UserStore {
         String id = UUID.randomUUID().toString();
         UserProfile profile = createProfile(id, normalized, Instant.now());
         // inicializa DB/schema + config default
-        SqliteDatabase db = new SqliteDatabase(usersDir.resolve(id).resolve("kairu.db"));
+        SqliteDatabase db = new SqliteDatabase(usersDir().resolve(id).resolve("kairu.db"));
         new SqliteConfigRepository(db).save(UserConfig.defaults(PersistencePaths.configDir()));
         return profile;
     }
@@ -124,7 +124,7 @@ public final class UserStore {
             throw new IllegalArgumentException("Nao pode excluir o usuario ativo.");
         }
         try {
-            Path dir = usersDir.resolve(target.id());
+            Path dir = usersDir().resolve(target.id());
             if (Files.exists(dir)) {
                 try (var stream = Files.walk(dir)) {
                     stream.sorted(Comparator.reverseOrder()).forEach(p -> {
@@ -192,7 +192,11 @@ public final class UserStore {
     }
 
     private Path profileFile(String userId) {
-        return usersDir.resolve(userId).resolve("profile");
+        return usersDir().resolve(userId).resolve("profile");
+    }
+
+    private Path usersDir() {
+        return usersDir != null ? usersDir : PersistencePaths.usersDir(global.getOrCreateDataDir());
     }
 
     private static String normalizeName(String name) {

@@ -29,16 +29,14 @@ public final class SqliteSessionRepository implements SessionRepository {
         try (Connection conn = db.connect()) {
             conn.setAutoCommit(false);
             try {
-                String tagId = findTagId(conn, session.getTag().getName());
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "INSERT OR REPLACE INTO sessions(id, tag_id, tag_name, mode, started_at, ended_at, total_seconds) VALUES(?, ?, ?, ?, ?, ?, ?)")) {
+                        "INSERT OR REPLACE INTO sessions(id, tag_name, mode, started_at, ended_at, total_seconds) VALUES(?, ?, ?, ?, ?, ?)")) {
                     ps.setString(1, session.sessionId.toString());
-                    ps.setString(2, tagId);
-                    ps.setString(3, session.getTag().getName());
-                    ps.setString(4, "classic");
-                    ps.setString(5, session.getStartedAt().toString());
-                    ps.setString(6, session.getEndedAt().toString());
-                    ps.setLong(7, session.getTotalDuration().getSeconds());
+                    ps.setString(2, session.getTag().getName());
+                    ps.setString(3, "classic");
+                    ps.setString(4, session.getStartedAt().toString());
+                    ps.setString(5, session.getEndedAt().toString());
+                    ps.setLong(6, session.getTotalDuration().getSeconds());
                     ps.executeUpdate();
                 }
 
@@ -123,14 +121,4 @@ public final class SqliteSessionRepository implements SessionRepository {
         return intervals;
     }
 
-    private static String findTagId(Connection conn, String tagName) throws SQLException {
-        if (tagName == null) return null;
-        try (PreparedStatement ps = conn.prepareStatement("SELECT id FROM tags WHERE name = ?")) {
-            ps.setString(1, tagName.toLowerCase().trim());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) return rs.getString("id");
-                return null;
-            }
-        }
-    }
 }

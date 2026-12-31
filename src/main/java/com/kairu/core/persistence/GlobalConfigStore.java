@@ -2,6 +2,7 @@ package com.kairu.core.persistence;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.LinkedHashMap;
@@ -28,6 +29,38 @@ public final class GlobalConfigStore {
         return id;
     }
 
+    public Path getOrCreateDataDir() {
+        Map<String, String> values = read();
+        String configured = values.get("data_dir");
+        if (configured != null && !configured.isBlank()) {
+            try {
+                return Path.of(configured.trim());
+            } catch (InvalidPathException e) {
+                System.err.printf("Aviso: data_dir invalido ('%s'); usando padrao%n", configured);
+            }
+        }
+        Path defaultDir = PersistencePaths.dataDir();
+        values.put("data_dir", defaultDir.toString());
+        write(values);
+        return defaultDir;
+    }
+
+    public Path updateDataDir(String dataDir) {
+        if (dataDir == null || dataDir.isBlank()) {
+            throw new IllegalArgumentException("dataDir invalido");
+        }
+        Path path;
+        try {
+            path = Path.of(dataDir.trim());
+        } catch (InvalidPathException e) {
+            throw new IllegalArgumentException("dataDir invalido", e);
+        }
+        Map<String, String> values = read();
+        values.put("data_dir", path.toString());
+        write(values);
+        return path;
+    }
+
     public Map<String, String> read() {
         Map<String, String> values = new LinkedHashMap<>();
         if (!Files.exists(file)) return values;
@@ -51,6 +84,7 @@ public final class GlobalConfigStore {
         StringBuilder sb = new StringBuilder();
         sb.append("# kairu global config (local)\n");
         sb.append("# active_user seleciona o perfil local ativo\n");
+        sb.append("# data_dir e a pasta raiz dos perfis locais (<data_dir>/users/<userId>/kairu.db)\n");
         for (var e : values.entrySet()) {
             sb.append(e.getKey()).append(" = ").append(e.getValue()).append("\n");
         }
