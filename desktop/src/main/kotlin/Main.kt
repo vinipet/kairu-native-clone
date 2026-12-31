@@ -262,7 +262,7 @@ fun App(app: KairuApp, onExit: () -> Unit) {
                                     notify("Tag '$tagName' não encontrada.")
                                     return@FocusOverviewScreen
                                 }
-                                app.sessions().startSession(tag)
+                                app.sessions().startPomodoroSession(tag)
                             }
                             refresh()
                             inFocusMode = true

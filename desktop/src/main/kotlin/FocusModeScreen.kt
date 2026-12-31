@@ -30,18 +30,27 @@ internal fun FocusModeScreen(
     onExitFocus: () -> Unit
 ) {
     var localTick by remember { mutableStateOf(0) }
+    var exitRequested by remember { mutableStateOf(false) }
+    val requestExit = {
+        if (!exitRequested) {
+            exitRequested = true
+            onExitFocus()
+        }
+    }
     val manager = app.sessions()
     val activeSnapshot = remember(refreshKey, localTick) { app.currentSession().orElse(null) }
 
     if (activeSnapshot == null) {
-        LaunchedEffect(Unit) { onExitFocus() }
+        LaunchedEffect(Unit) { requestExit() }
         Box(modifier = Modifier.fillMaxSize().background(KairuBg))
         return
     }
 
     val isPomodoro = activeSnapshot.pomodoro()
     val isPaused = activeSnapshot.paused()
-    val shownSeconds = activeSnapshot.duration().seconds
+    val elapsedSeconds = activeSnapshot.duration().seconds
+    val focusSeconds = app.config().current().focusMinutes() * 60L
+    val shownSeconds = if (isPomodoro) (focusSeconds - elapsedSeconds).coerceAtLeast(0L) else elapsedSeconds
     var confirmDiscard by remember { mutableStateOf(false) }
 
     Box(
@@ -76,7 +85,7 @@ internal fun FocusModeScreen(
                         when (manager.stopSession()) {
                             StopResult.SUCCESS -> {
                                 localTick++
-                                onExitFocus()
+                                requestExit()
                             }
                             StopResult.TOO_SHORT -> confirmDiscard = true
                             else -> Unit
@@ -103,7 +112,7 @@ internal fun FocusModeScreen(
                         manager.cancelSession()
                         confirmDiscard = false
                         localTick++
-                        onExitFocus()
+                        requestExit()
                     } catch (_: Exception) {
                         confirmDiscard = false
                     }
