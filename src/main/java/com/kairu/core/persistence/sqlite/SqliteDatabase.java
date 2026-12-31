@@ -45,7 +45,7 @@ public final class SqliteDatabase {
             st.execute("""
                 CREATE TABLE IF NOT EXISTS sessions (
                   id TEXT PRIMARY KEY,
-                  tag_id TEXT REFERENCES tags(id),
+                  tag_id TEXT REFERENCES tags(id) ON DELETE SET NULL,
                   tag_name TEXT NOT NULL,
                   mode TEXT NOT NULL,
                   started_at TEXT NOT NULL,

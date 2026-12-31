@@ -13,20 +13,28 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.kairu.core.config.UserConfig;
 import com.kairu.core.persistence.GlobalConfigStore;
 import com.kairu.core.persistence.PersistencePaths;
+import com.kairu.core.persistence.sqlite.SqliteConfigRepository;
 import com.kairu.core.persistence.sqlite.SqliteDatabase;
 
 public final class UserStore {
 
     private final GlobalConfigStore global;
+    private final Path usersDir;
 
     public UserStore() {
-        this(new GlobalConfigStore(PersistencePaths.globalConfigFile()));
+        this(new GlobalConfigStore(PersistencePaths.globalConfigFile()), PersistencePaths.usersDir());
     }
 
     public UserStore(GlobalConfigStore global) {
+        this(global, PersistencePaths.usersDir());
+    }
+
+    public UserStore(GlobalConfigStore global, Path usersDir) {
         this.global = global;
+        this.usersDir = usersDir;
     }
 
     public UserProfile getOrCreateActiveUser() {
@@ -43,7 +51,7 @@ public final class UserStore {
         Path profile = profileFile(id);
         if (!Files.exists(profile)) {
             // compat: DB existe mas profile não (migração antiga)
-            if (Files.exists(PersistencePaths.userDbFile(id))) {
+            if (Files.exists(usersDir.resolve(id).resolve("kairu.db"))) {
                 return Optional.of(createProfile(id, "local", Instant.now()));
             }
             return Optional.empty();
@@ -53,7 +61,6 @@ public final class UserStore {
 
     public List<UserProfile> listUsers() {
         List<UserProfile> users = new ArrayList<>();
-        Path usersDir = PersistencePaths.usersDir();
         if (Files.exists(usersDir)) {
             try {
                 try (var stream = Files.list(usersDir)) {
@@ -83,9 +90,8 @@ public final class UserStore {
         String id = UUID.randomUUID().toString();
         UserProfile profile = createProfile(id, normalized, Instant.now());
         // inicializa DB/schema + config default
-        SqliteDatabase db = new SqliteDatabase(PersistencePaths.userDbFile(id));
-        new com.kairu.core.persistence.sqlite.SqliteConfigRepository(db)
-                .save(com.kairu.core.config.UserConfig.defaults(PersistencePaths.configDir()));
+        SqliteDatabase db = new SqliteDatabase(usersDir.resolve(id).resolve("kairu.db"));
+        new SqliteConfigRepository(db).save(UserConfig.defaults(PersistencePaths.configDir()));
         return profile;
     }
 
@@ -118,7 +124,7 @@ public final class UserStore {
             throw new IllegalArgumentException("Nao pode excluir o usuario ativo.");
         }
         try {
-            Path dir = PersistencePaths.userDir(target.id());
+            Path dir = usersDir.resolve(target.id());
             if (Files.exists(dir)) {
                 try (var stream = Files.walk(dir)) {
                     stream.sorted(Comparator.reverseOrder()).forEach(p -> {
@@ -150,7 +156,7 @@ public final class UserStore {
         return new UserProfile(id, name, createdAt);
     }
 
-    private static void writeProfile(UserProfile profile) {
+    private void writeProfile(UserProfile profile) {
         Map<String, String> values = new LinkedHashMap<>();
         values.put("id", profile.id());
         values.put("name", profile.name());
@@ -185,8 +191,8 @@ public final class UserStore {
         return values;
     }
 
-    private static Path profileFile(String userId) {
-        return PersistencePaths.userDir(userId).resolve("profile");
+    private Path profileFile(String userId) {
+        return usersDir.resolve(userId).resolve("profile");
     }
 
     private static String normalizeName(String name) {
