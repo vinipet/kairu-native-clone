@@ -16,6 +16,8 @@ import androidx.compose.ui.window.application
 import com.kairu.core.Bootstrap.Bootstrap
 import com.kairu.core.Statistics.TagQuotaService.TagQuotaStatus
 import com.kairu.core.app.KairuApp
+import com.kairu.core.persistence.GlobalConfigStore
+import com.kairu.core.persistence.PersistencePaths
 import com.kairu.core.session.Tag
 import com.kairu.core.time.PomodoroTimer
 import com.kairu.core.time.StopResult
@@ -446,7 +448,8 @@ private fun ConfigScreen(app: KairuApp, onNotify: (String) -> Unit) {
     var focusCountPerCycle by remember(initial) { mutableStateOf(initial.focusCountPerCycle().toString()) }
     var minSessionMinutes by remember(initial) { mutableStateOf(initial.minSessionMinutes().toString()) }
     var luaDir by remember(initial) { mutableStateOf(initial.luaDir()) }
-    var dataDir by remember(initial) { mutableStateOf(initial.dataDir()) }
+    val globalStore = remember { GlobalConfigStore(PersistencePaths.globalConfigFile()) }
+    var dataDir by remember { mutableStateOf(globalStore.getOrCreateDataDir().toString()) }
 
     Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Configurações", style = MaterialTheme.typography.h5)
@@ -461,7 +464,7 @@ private fun ConfigScreen(app: KairuApp, onNotify: (String) -> Unit) {
         }
         OutlinedTextField(value = timezone, onValueChange = { timezone = it }, label = { Text("Timezone (IANA)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(value = luaDir, onValueChange = { luaDir = it }, label = { Text("Pasta de mods Lua") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = dataDir, onValueChange = { dataDir = it }, label = { Text("Pasta de dados (requer reinício)") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = dataDir, onValueChange = { dataDir = it }, label = { Text("Pasta de dados global (requer reinício; não migra dados)") }, modifier = Modifier.fillMaxWidth())
 
         Button(onClick = {
             if (app.sessions().getCurrentRuntime() != null) {
@@ -476,7 +479,7 @@ private fun ConfigScreen(app: KairuApp, onNotify: (String) -> Unit) {
                 app.config().updateFocusCountPerCycle(focusCountPerCycle.toInt())
                 app.config().updateMinSessionMinutes(minSessionMinutes.toInt())
                 app.config().updateLuaDir(luaDir)
-                app.config().updateDataDir(dataDir)
+                globalStore.updateDataDir(dataDir)
                 onNotify("Config salva. Reinicie o app para aplicar timer/meta/timezone/pasta.")
             } catch (e: Exception) {
                 onNotify("Verifique os valores numéricos e campos: ${e.message}")
