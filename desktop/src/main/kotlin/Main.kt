@@ -463,7 +463,9 @@ private class TagRowInfo(
     val dailyQuota: Int?,
     val dailyDone: Int,
     val weeklyQuota: Int?,
-    val weeklyDone: Int
+    val weeklyDone: Int,
+    val blocked: Boolean,
+    val suggested: Boolean
 )
 
 internal class OverviewStats(
@@ -565,6 +567,8 @@ private fun FocusOverviewScreen(
     val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
 
     val rows = remember(refreshKey) {
+        val statusByTag = app.quotas().getStatus().associateBy { it.tag() }
+        val suggestedName = app.quotas().suggestNext().map { it.tag() }.orElse(null)
         tags.map { tag ->
             val name = tag.getName()
             var todaySecs = 0L
@@ -581,13 +585,16 @@ private fun FocusOverviewScreen(
                     weekCount++
                 }
             }
+            val st = statusByTag[name]
             TagRowInfo(
                 name = name,
                 todaySeconds = todaySecs,
                 dailyQuota = tag.getDailyQuota(),
-                dailyDone = todayCount,
+                dailyDone = st?.dailyDone() ?: todayCount,
                 weeklyQuota = tag.getWeeklyQuota(),
-                weeklyDone = weekCount
+                weeklyDone = st?.weeklyDone() ?: weekCount,
+                blocked = st?.isBlocked() ?: false,
+                suggested = name == suggestedName
             )
         }
     }
@@ -704,18 +711,44 @@ private fun TagDeckTable(
                             .padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(row.name, color = KairuText, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Text(fmtMinPt(row.todaySeconds / 60), color = KairuText, fontSize = 14.sp, textAlign = TextAlign.End, modifier = Modifier.width(84.dp))
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                row.name,
+                                color = if (row.blocked) KairuMuted else KairuText,
+                                fontSize = 14.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (row.suggested) {
+                                Spacer(Modifier.width(6.dp))
+                                Text("←", color = KairuCyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Text(
+                            fmtMinPt(row.todaySeconds / 60),
+                            color = if (row.blocked) KairuMuted else KairuText,
+                            fontSize = 14.sp,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(84.dp)
+                        )
                         Text(
                             text = if (row.dailyQuota == null) "—" else "${row.dailyDone}/${row.dailyQuota}",
-                            color = if (row.dailyQuota != null && row.dailyDone >= row.dailyQuota) KairuGreen else KairuText,
+                            color = when {
+                                row.blocked -> KairuMuted
+                                row.dailyQuota != null && row.dailyDone >= row.dailyQuota -> KairuGreen
+                                else -> KairuText
+                            },
                             fontSize = 14.sp,
                             textAlign = TextAlign.End,
                             modifier = Modifier.width(110.dp)
                         )
                         Text(
                             text = if (row.weeklyQuota == null) "—" else "${row.weeklyDone}/${row.weeklyQuota}",
-                            color = if (row.weeklyQuota != null && row.weeklyDone >= row.weeklyQuota) KairuGreen else KairuText,
+                            color = when {
+                                row.blocked -> KairuMuted
+                                row.weeklyQuota != null && row.weeklyDone >= row.weeklyQuota -> KairuGreen
+                                else -> KairuText
+                            },
                             fontSize = 14.sp,
                             textAlign = TextAlign.End,
                             modifier = Modifier.width(118.dp)
