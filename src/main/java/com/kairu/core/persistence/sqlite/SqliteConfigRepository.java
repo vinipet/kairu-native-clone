@@ -45,8 +45,7 @@ public final class SqliteConfigRepository implements ConfigRepository {
                 positiveInt(values.get("shortBreakMinutes"), defaults.shortBreakMinutes(), "shortBreakMinutes"),
                 positiveInt(values.get("focusCountPerCycle"), defaults.focusCountPerCycle(), "focusCountPerCycle"),
                 positiveInt(values.get("minSessionMinutes"), defaults.minSessionMinutes(), "minSessionMinutes"),
-                resolvePath(values.get("luaDir"), defaults.luaDir()),
-                resolvePath(values.get("dataDir"), defaults.dataDir()));
+                resolvePath(values.get("luaDir"), defaults.luaDir()));
     }
 
     @Override
@@ -60,7 +59,6 @@ public final class SqliteConfigRepository implements ConfigRepository {
         values.put("focusCountPerCycle", String.valueOf(config.focusCountPerCycle()));
         values.put("minSessionMinutes", String.valueOf(config.minSessionMinutes()));
         values.put("luaDir", config.luaDir());
-        values.put("dataDir", config.dataDir());
 
         try (Connection conn = db.connect()) {
             conn.setAutoCommit(false);
@@ -72,6 +70,9 @@ public final class SqliteConfigRepository implements ConfigRepository {
                     ps.addBatch();
                 }
                 ps.executeBatch();
+                try (PreparedStatement del = conn.prepareStatement("DELETE FROM config WHERE key = 'dataDir'")) {
+                    del.executeUpdate();
+                }
                 conn.commit();
             } catch (Exception e) {
                 conn.rollback();

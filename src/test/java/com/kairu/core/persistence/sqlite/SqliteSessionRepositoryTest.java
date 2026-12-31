@@ -92,6 +92,33 @@ class SqliteSessionRepositoryTest {
         tags.deleteByName("foco");
 
         assertEquals("foco", repository.findById(session.sessionId).orElseThrow().getTag().getName());
+        assertEquals(1, repository.findAll().size());
+        assertEquals("foco", repository.findAll().get(0).getTag().getName());
+    }
+
+    @Test
+    void renamingOrRecreatingTagDoesNotRewritePastSessions() {
+        SqliteTagRepository tags = new SqliteTagRepository(db);
+        tags.save(new Tag("foco", 60, null));
+        Session session = sessionAt(Instant.parse("2026-12-30T12:00:00Z"), "foco");
+        repository.save(session);
+
+        tags.deleteByName("foco");
+        tags.save(new Tag("leitura", 30, null));
+        tags.save(new Tag("foco", 999, null));
+
+        Session loaded = repository.findById(session.sessionId).orElseThrow();
+        assertEquals("foco", loaded.getTag().getName());
+        assertNull(loaded.getTag().getDailyQuota(), "quota da tag nova nao contamina snapshot da sessao");
+    }
+
+    @Test
+    void sessionCanBeSavedWithoutExistingTagDefinition() {
+        Session session = sessionAt(Instant.parse("2026-12-30T12:00:00Z"), "avulsa");
+        repository.save(session);
+
+        assertEquals("avulsa", repository.findById(session.sessionId).orElseThrow().getTag().getName());
+        assertTrue(new SqliteTagRepository(db).findAll().isEmpty());
     }
 
     private static Session sessionAt(Instant start, String tagName) {

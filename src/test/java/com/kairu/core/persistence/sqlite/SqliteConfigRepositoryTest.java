@@ -34,7 +34,7 @@ class SqliteConfigRepositoryTest {
 
     @Test
     void saveAndFindRoundTrip() {
-        UserConfig config = new UserConfig(5, "UTC", 30, 10, 2, 15, "/tmp/lua", "/tmp/data");
+        UserConfig config = new UserConfig(5, "UTC", 30, 10, 2, 15, "/tmp/lua");
         repository.save(config);
 
         assertEquals(config, repository.find());

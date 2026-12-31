@@ -51,8 +51,7 @@ public class ConfigCommand extends BuiltinCommand {
             System.out.println("5 - focusCountPerCycle: " + config.focusCountPerCycle());
             System.out.println("6 - minSessionMinutes: " + config.minSessionMinutes());
             System.out.println("7 - luaDir: " + config.luaDir());
-            System.out.println("8 - dataDir: " + config.dataDir());
-            System.out.println("9 - tags");
+            System.out.println("8 - tags");
             System.out.println("0 - voltar");
             System.out.print("> ");
 
@@ -82,9 +81,6 @@ public class ConfigCommand extends BuiltinCommand {
                     editLuaDir();
                     break;
                 case "8":
-                    editDataDir();
-                    break;
-                case "9":
                     tagMenu.run();
                     break;
                 default:
@@ -116,20 +112,6 @@ public class ConfigCommand extends BuiltinCommand {
         try {
             configService.updateLuaDir(value);
             System.out.println("luaDir salvo.");
-        } catch (IllegalArgumentException e) {
-            System.out.println("Caminho invalido.");
-        }
-    }
-
-    private void editDataDir() {
-        System.out.print("dataDir (caminho absoluto): ");
-        String value = scanner.nextLine().trim();
-        if (value.isBlank()) {
-            return;
-        }
-        try {
-            configService.updateDataDir(value);
-            System.out.println("dataDir salvo. Reinicie o app para usar o novo caminho (nao migra dados).");
         } catch (IllegalArgumentException e) {
             System.out.println("Caminho invalido.");
         }

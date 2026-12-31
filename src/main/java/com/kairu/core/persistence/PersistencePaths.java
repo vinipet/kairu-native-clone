@@ -53,15 +53,19 @@ public class PersistencePaths {
   }
 
   public static Path usersDir() {
-      return DATA_DIR.resolve("users");
+      return usersDir(DATA_DIR);
   }
 
-  public static Path userDir(String userId) {
-      return usersDir().resolve(userId);
+  public static Path usersDir(Path dataDir) {
+      return dataDir.resolve("users");
   }
 
-  public static Path userDbFile(String userId) {
-      return userDir(userId).resolve("kairu.db");
+  public static Path userDir(Path dataDir, String userId) {
+      return usersDir(dataDir).resolve(userId);
+  }
+
+  public static Path userDbFile(Path dataDir, String userId) {
+      return userDir(dataDir, userId).resolve("kairu.db");
   }
 
   public static Path sessionsFile() {

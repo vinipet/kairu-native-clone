@@ -3,7 +3,6 @@ package com.kairu.core.config;
 import java.nio.file.Path;
 import java.time.ZoneId;
 
-import com.kairu.core.persistence.PersistencePaths;
 import com.kairu.core.time.PomodoroConfig;
 
 public record UserConfig(
@@ -13,8 +12,7 @@ public record UserConfig(
         int shortBreakMinutes,
         int focusCountPerCycle,
         int minSessionMinutes,
-        String luaDir,
-        String dataDir) {
+        String luaDir) {
 
     public static final int DEFAULT_DAILY_GOAL = 3;
     public static final int DEFAULT_FOCUS_MINUTES = 20;
@@ -30,8 +28,7 @@ public record UserConfig(
                 DEFAULT_SHORT_BREAK_MINUTES,
                 DEFAULT_FOCUS_COUNT_PER_CYCLE,
                 DEFAULT_MIN_SESSION_MINUTES,
-                configDir.resolve("lua").toString(),
-                PersistencePaths.dataDir().toString());
+                configDir.resolve("lua").toString());
     }
 
     public ZoneId zoneId() {
@@ -47,9 +44,5 @@ public record UserConfig(
 
     public Path luaDirPath() {
         return Path.of(luaDir);
-    }
-
-    public Path dataDirPath() {
-        return Path.of(dataDir);
     }
 }

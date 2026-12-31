@@ -76,7 +76,6 @@ public final class LegacyLocalMigrator {
         } else {
             config = UserConfig.defaults(configDir);
         }
-        // dataDir antigo deixa de ser relevante (DB por user), mas mantemos campo por compatibilidade.
         sqliteConfig.save(config);
     }
 

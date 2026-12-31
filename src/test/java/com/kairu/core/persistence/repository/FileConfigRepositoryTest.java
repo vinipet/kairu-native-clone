@@ -46,7 +46,7 @@ class FileConfigRepositoryTest {
 
     @Test
     void saveAndFindRoundTrip() {
-        UserConfig config = new UserConfig(4, "UTC", 25, 7, 3, 10, "/tmp/kairu-lua", "/tmp/kairu-data");
+        UserConfig config = new UserConfig(4, "UTC", 25, 7, 3, 10, "/tmp/kairu-lua");
 
         repository.save(config);
 
@@ -63,8 +63,7 @@ class FileConfigRepositoryTest {
                         + "shortBreakMinutes = nope\n"
                         + "focusCountPerCycle = 0\n"
                         + "minSessionMinutes = -1\n"
-                        + "luaDir = \n"
-                        + "dataDir = \n");
+                        + "luaDir = \n");
 
         UserConfig found = repository.find();
         UserConfig expected = UserConfig.defaults(configFile.getParent());
@@ -75,7 +74,6 @@ class FileConfigRepositoryTest {
         assertEquals(expected.focusCountPerCycle(), found.focusCountPerCycle());
         assertEquals(expected.minSessionMinutes(), found.minSessionMinutes());
         assertEquals(expected.luaDir(), found.luaDir());
-        assertEquals(expected.dataDir(), found.dataDir());
     }
 
     @Test
@@ -100,7 +98,6 @@ class FileConfigRepositoryTest {
         assertTrue(content.contains("focusCountPerCycle = 4"));
         assertTrue(content.contains("minSessionMinutes = 5"));
         assertTrue(content.contains("luaDir = "));
-        assertTrue(content.contains("dataDir = "));
         assertFalse(configFile.getFileName().toString().endsWith(".json"));
     }
 }
