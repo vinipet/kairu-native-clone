@@ -4,9 +4,11 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -599,7 +601,7 @@ private fun FocusOverviewScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
-            modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+            modifier = Modifier.widthIn(max = 960.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("Clique em uma tag para iniciar o foco.", color = KairuMuted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
@@ -727,44 +729,88 @@ private fun TagDeckTable(
 
 @Composable
 private fun HeatmapCalendar(minutesByDay: Map<LocalDate, Long>, today: LocalDate) {
-    val weeks = 26
-    val currentWeekMonday = today.minusDays((today.dayOfWeek.value - 1).toLong())
-    val startAligned = currentWeekMonday.minusDays(((weeks - 1) * 7).toLong())
+    val yearStart = LocalDate.of(today.year, 1, 1)
+    val yearEnd = LocalDate.of(today.year, 12, 31)
+    val startAligned = yearStart.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+    val totalSpanDays = java.time.temporal.ChronoUnit.DAYS.between(startAligned, yearEnd).toInt() + 1
+    val weeks = (totalSpanDays + 6) / 7
     val hmCellSize = 10.dp
     val hmGap = 6.dp
+
+    val monthStartCols = (1..12).associateWith { m ->
+        val firstOfMonth = LocalDate.of(today.year, m, 1)
+        val daysFromStart = java.time.temporal.ChronoUnit.DAYS.between(startAligned, firstOfMonth).toInt()
+        (daysFromStart / 7).coerceIn(0, weeks - 1)
+    }
 
     Column(
         modifier = Modifier.fillMaxWidth().background(KairuBg).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(hmGap)) {
-            for (w in 0 until weeks) {
-                Column(verticalArrangement = Arrangement.spacedBy(hmGap)) {
-                    for (d in 0 until 7) {
-                        val date = startAligned.plusDays((w * 7 + d).toLong())
-                        val future = date.isAfter(today)
-                        val minutes = minutesByDay[date] ?: 0L
-                        val level = when {
-                            future || minutes == 0L -> 0
-                            minutes < 30 -> 1
-                            minutes < 60 -> 2
-                            minutes < 120 -> 3
-                            else -> 4
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val gridContent: @Composable () -> Unit = {
+                Column {
+                    Row(horizontalArrangement = Arrangement.spacedBy(hmGap), modifier = Modifier.height(16.dp)) {
+                        for (w in 0 until weeks) {
+                            val monthForCol = monthStartCols.entries.firstOrNull { it.value == w }?.key
+                            Box(modifier = Modifier.width(hmCellSize)) {
+                                if (monthForCol != null) {
+                                    Text(
+                                        MonthShortLabels[monthForCol - 1],
+                                        color = KairuBlue,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Visible
+                                    )
+                                }
+                            }
                         }
-                        HeatmapDayCell(
-                            date = date,
-                            minutes = minutes,
-                            cellColor = HeatmapColors[level],
-                            cellSize = hmCellSize,
-                            empty = future
-                        )
                     }
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(hmGap)) {
+                        for (w in 0 until weeks) {
+                            Column(verticalArrangement = Arrangement.spacedBy(hmGap)) {
+                                for (d in 0 until 7) {
+                                    val date = startAligned.plusDays((w * 7 + d).toLong())
+                                    val outsideYear = date.year != today.year
+                                    val future = date.isAfter(today)
+                                    val empty = outsideYear || future
+                                    val minutes = minutesByDay[date] ?: 0L
+                                    val level = when {
+                                        empty || minutes == 0L -> 0
+                                        minutes < 30 -> 1
+                                        minutes < 60 -> 2
+                                        minutes < 120 -> 3
+                                        else -> 4
+                                    }
+                                    HeatmapDayCell(
+                                        date = date,
+                                        minutes = minutes,
+                                        cellColor = HeatmapColors[level],
+                                        cellSize = hmCellSize,
+                                        empty = empty
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            val neededWidth = (weeks * hmCellSize.value + (weeks - 1) * hmGap.value).dp
+            if (maxWidth >= neededWidth) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    gridContent()
+                }
+            } else {
+                Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                    gridContent()
                 }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Últimos 6 meses · ${today.year}", color = KairuMuted, fontSize = 11.sp)
+            Text("${today.year}", color = KairuMuted, fontSize = 11.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("menos", color = KairuMuted, fontSize = 11.sp)
                 Spacer(Modifier.width(3.dp))

@@ -70,7 +70,7 @@ private val TagPalette = listOf(
     Color(0xFF94E2D5)
 )
 
-private val MonthShortLabels = listOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez")
+internal val MonthShortLabels = listOf("Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez")
 private val WeekDayShortLabels = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
 
 private enum class StatsTab(val label: String) {
