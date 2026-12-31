@@ -92,10 +92,27 @@ public final class SqliteTagRepository implements TagRepository {
     @Override
     public void deleteByName(String name) {
         if (name == null || name.isBlank()) return;
-        try (Connection conn = db.connect();
-             PreparedStatement ps = conn.prepareStatement("DELETE FROM tags WHERE name = ?")) {
-            ps.setString(1, name.toLowerCase().trim());
-            ps.executeUpdate();
+        String normalized = name.toLowerCase().trim();
+        try (Connection conn = db.connect()) {
+            conn.setAutoCommit(false);
+            try {
+                // garante compatibilidade com DBs criados antes de ON DELETE SET NULL
+                try (PreparedStatement unlink = conn.prepareStatement(
+                        "UPDATE sessions SET tag_id = NULL WHERE tag_id IN (SELECT id FROM tags WHERE name = ?)")) {
+                    unlink.setString(1, normalized);
+                    unlink.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM tags WHERE name = ?")) {
+                    ps.setString(1, normalized);
+                    ps.executeUpdate();
+                }
+                conn.commit();
+            } catch (Exception e) {
+                conn.rollback();
+                throw e;
+            } finally {
+                conn.setAutoCommit(true);
+            }
         } catch (SQLException e) {
             throw new IllegalStateException("Erro ao deletar tag", e);
         }

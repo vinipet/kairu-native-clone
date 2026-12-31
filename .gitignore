@@ -34,3 +34,5 @@ build/
 docs/
 kairu-stable.jar
 AGENTS.md
+
+.gradle/
