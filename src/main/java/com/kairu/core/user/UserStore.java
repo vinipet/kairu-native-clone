@@ -50,10 +50,6 @@ public final class UserStore {
         if (id == null || id.isBlank()) return Optional.empty();
         Path profile = profileFile(id);
         if (!Files.exists(profile)) {
-            // compat: DB existe mas profile não (migração antiga)
-            if (Files.exists(usersDir().resolve(id).resolve("kairu.db"))) {
-                return Optional.of(createProfile(id, "local", Instant.now()));
-            }
             return Optional.empty();
         }
         return Optional.of(readProfile(profile, id));

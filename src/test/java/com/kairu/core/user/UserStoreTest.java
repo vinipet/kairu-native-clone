@@ -92,14 +92,4 @@ class UserStoreTest {
         assertFalse(Files.exists(usersDir.resolve(ana.id())));
         assertTrue(store.findById(ana.id()).isEmpty());
     }
-
-    @Test
-    void findByIdRecoversLegacyDbWithoutProfileFile() {
-        String id = "legacy-id";
-        new SqliteDatabase(usersDir.resolve(id).resolve("kairu.db"));
-
-        UserProfile recovered = store.findById(id).orElseThrow();
-        assertEquals(id, recovered.id());
-        assertTrue(Files.exists(usersDir.resolve(id).resolve("profile")));
-    }
 }

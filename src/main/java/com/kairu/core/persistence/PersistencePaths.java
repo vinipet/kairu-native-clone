@@ -44,10 +44,6 @@ public class PersistencePaths {
       return CONFIG_DIR;
   }
 
-  public static Path configFile() {
-      return CONFIG_DIR.resolve("config");
-  }
-
   public static Path globalConfigFile() {
       return CONFIG_DIR.resolve("global");
   }
@@ -66,14 +62,6 @@ public class PersistencePaths {
 
   public static Path userDbFile(Path dataDir, String userId) {
       return userDir(dataDir, userId).resolve("kairu.db");
-  }
-
-  public static Path sessionsFile() {
-        return DATA_DIR.resolve("sessions.jsonl");
-  }
-    
-  public static Path tagFile() {
-      return DATA_DIR.resolve("tags.json");
   }
 
 }
