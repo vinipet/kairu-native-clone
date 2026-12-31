@@ -12,7 +12,6 @@ import com.kairu.core.config.UserConfig;
 import com.kairu.core.event.SessionCompletedEvent;
 import com.kairu.core.persistence.GlobalConfigStore;
 import com.kairu.core.persistence.PersistencePaths;
-import com.kairu.core.persistence.sqlite.LegacyLocalMigrator;
 import com.kairu.core.persistence.sqlite.SqliteConfigRepository;
 import com.kairu.core.persistence.sqlite.SqliteDatabase;
 import com.kairu.core.persistence.sqlite.SqliteSessionRepository;
@@ -40,11 +39,6 @@ public class Bootstrap{
     Path dataDir = global.getOrCreateDataDir();
     String userId = new UserStore(global).getOrCreateActiveUser().id();
     SqliteDatabase db = new SqliteDatabase(PersistencePaths.userDbFile(dataDir, userId));
-    new LegacyLocalMigrator(db).migrateIfNeeded(
-        PersistencePaths.configFile(),
-        PersistencePaths.sessionsFile(),
-        PersistencePaths.tagFile(),
-        PersistencePaths.configDir());
 
     ConfigRepository configRepository = new SqliteConfigRepository(db);
     UserConfig config = loadOrCreateConfig(configRepository);

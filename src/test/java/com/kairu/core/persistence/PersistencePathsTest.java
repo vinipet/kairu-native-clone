@@ -18,8 +18,5 @@ class PersistencePathsTest {
         assertEquals(".config", configDir.getParent().getParent().getFileName().toString());
         assertEquals("kairu", configDir.getParent().getFileName().toString());
         assertEquals("share", dataDir.getParent().getParent().getFileName().toString());
-        assertEquals(configDir, PersistencePaths.configFile().getParent());
-        assertEquals(dataDir, PersistencePaths.sessionsFile().getParent());
-        assertEquals(dataDir, PersistencePaths.tagFile().getParent());
     }
 }

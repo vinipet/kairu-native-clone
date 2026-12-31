@@ -70,9 +70,6 @@ public final class SqliteConfigRepository implements ConfigRepository {
                     ps.addBatch();
                 }
                 ps.executeBatch();
-                try (PreparedStatement del = conn.prepareStatement("DELETE FROM config WHERE key = 'dataDir'")) {
-                    del.executeUpdate();
-                }
                 conn.commit();
             } catch (Exception e) {
                 conn.rollback();
