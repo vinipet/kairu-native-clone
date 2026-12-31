@@ -196,6 +196,7 @@ fun App(app: KairuApp, onExit: () -> Unit) {
     var showCreateTag by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var inFocusMode by remember { mutableStateOf(false) }
+    var focusPomodoro by remember { mutableStateOf(true) }
 
     val refresh: () -> Unit = { refreshKey++ }
     val notify: (String) -> Unit = { toast = it }
@@ -254,6 +255,8 @@ fun App(app: KairuApp, onExit: () -> Unit) {
                 Section.FOQUE -> FocusOverviewScreen(
                     app = app,
                     refreshKey = refreshKey,
+                    pomodoroMode = focusPomodoro,
+                    onPomodoroModeChange = { focusPomodoro = it },
                     onStartFocus = { tagName ->
                         try {
                             if (app.currentSession().isEmpty) {
@@ -262,7 +265,8 @@ fun App(app: KairuApp, onExit: () -> Unit) {
                                     notify("Tag '$tagName' não encontrada.")
                                     return@FocusOverviewScreen
                                 }
-                                app.sessions().startPomodoroSession(tag)
+                                if (focusPomodoro) app.sessions().startPomodoroSession(tag)
+                                else app.sessions().startSession(tag)
                             }
                             refresh()
                             inFocusMode = true
@@ -547,6 +551,8 @@ internal fun goalMetForDay(seconds: Long, sessionCount: Int, dailyGoal: Int): Bo
 private fun FocusOverviewScreen(
     app: KairuApp,
     refreshKey: Int,
+    pomodoroMode: Boolean,
+    onPomodoroModeChange: (Boolean) -> Unit,
     onStartFocus: (String) -> Unit
 ) {
     val config = app.config().current()
@@ -600,6 +606,16 @@ private fun FocusOverviewScreen(
 
             TagDeckTable(rows = rows) { name -> onStartFocus(name) }
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TimerModeChip("Pomodoro", selected = pomodoroMode) { onPomodoroModeChange(true) }
+                Spacer(Modifier.width(8.dp))
+                TimerModeChip("Clássico", selected = !pomodoroMode) { onPomodoroModeChange(false) }
+            }
+
             val avgSecPerSession = if (overviewStats.todaySessions > 0) overviewStats.todaySeconds / overviewStats.todaySessions else 0L
             Text(
                 text = "Estudado hoje: ${fmtMinPt(overviewStats.todaySeconds / 60)} em ${overviewStats.todaySessions} sessões (${fmtHMS(avgSecPerSession)}/sessão)",
@@ -630,6 +646,20 @@ private fun FocusOverviewScreen(
             }
         }
     }
+}
+
+@Composable
+private fun TimerModeChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    Text(
+        text = label,
+        color = if (selected) KairuCyan else KairuSubtext,
+        fontSize = 12.sp,
+        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+        modifier = Modifier
+            .background(if (selected) KairuSurface else Color.Transparent, RoundedCornerShape(4.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+    )
 }
 
 @Composable
@@ -700,50 +730,35 @@ private fun HeatmapCalendar(minutesByDay: Map<LocalDate, Long>, today: LocalDate
     val weeks = 26
     val currentWeekMonday = today.minusDays((today.dayOfWeek.value - 1).toLong())
     val startAligned = currentWeekMonday.minusDays(((weeks - 1) * 7).toLong())
-    val hmCellSize = 15.dp
-    val hmGap = 4.dp
-    val hmLabelWidth = 28.dp
-    val hmLabelGap = 8.dp
+    val hmCellSize = 10.dp
+    val hmGap = 6.dp
 
     Column(
         modifier = Modifier.fillMaxWidth().background(KairuBg).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Row {
-            Column(verticalArrangement = Arrangement.spacedBy(hmGap)) {
-                HeatmapDayLabels.forEach { label ->
-                    Box(
-                        modifier = Modifier.width(hmLabelWidth).height(hmCellSize),
-                        contentAlignment = Alignment.CenterEnd
-                    ) {
-                        Text(label, color = KairuMuted, fontSize = 9.sp, maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-            Spacer(Modifier.width(hmLabelGap))
-            Row(horizontalArrangement = Arrangement.spacedBy(hmGap)) {
-                for (w in 0 until weeks) {
-                    Column(verticalArrangement = Arrangement.spacedBy(hmGap)) {
-                        for (d in 0 until 7) {
-                            val date = startAligned.plusDays((w * 7 + d).toLong())
-                            val future = date.isAfter(today)
-                            val minutes = minutesByDay[date] ?: 0L
-                            val level = when {
-                                future || minutes == 0L -> 0
-                                minutes < 30 -> 1
-                                minutes < 60 -> 2
-                                minutes < 120 -> 3
-                                else -> 4
-                            }
-                            HeatmapDayCell(
-                                date = date,
-                                minutes = minutes,
-                                cellColor = HeatmapColors[level],
-                                cellSize = hmCellSize,
-                                empty = future
-                            )
+        Row(horizontalArrangement = Arrangement.spacedBy(hmGap)) {
+            for (w in 0 until weeks) {
+                Column(verticalArrangement = Arrangement.spacedBy(hmGap)) {
+                    for (d in 0 until 7) {
+                        val date = startAligned.plusDays((w * 7 + d).toLong())
+                        val future = date.isAfter(today)
+                        val minutes = minutesByDay[date] ?: 0L
+                        val level = when {
+                            future || minutes == 0L -> 0
+                            minutes < 30 -> 1
+                            minutes < 60 -> 2
+                            minutes < 120 -> 3
+                            else -> 4
                         }
+                        HeatmapDayCell(
+                            date = date,
+                            minutes = minutes,
+                            cellColor = HeatmapColors[level],
+                            cellSize = hmCellSize,
+                            empty = future
+                        )
                     }
                 }
             }

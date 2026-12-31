@@ -202,7 +202,8 @@ internal val HeatmapDayLabels = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"
 
 internal fun heatmapTooltipText(date: LocalDate, minutes: Long): String {
     val d = String.format(Locale.ROOT, "%02d/%02d/%04d", date.dayOfMonth, date.monthValue, date.year)
-    return "$d · ${fmtMinPt(minutes)}"
+    val weekday = HeatmapDayLabels[date.dayOfWeek.value - 1]
+    return "$weekday, $d · ${fmtMinPt(minutes)}"
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -950,10 +951,8 @@ private fun StatsYearTab(app: KairuApp, refreshKey: Int) {
             }
         }
 
-        val hmCellSize = 15.dp
-        val hmGap = 4.dp
-        val hmLabelWidth = 28.dp
-        val hmLabelGap = 8.dp
+        val hmCellSize = 10.dp
+        val hmGap = 6.dp
 
         StatCard(
             title = "Mapa de calor do ano",
@@ -967,90 +966,69 @@ private fun StatsYearTab(app: KairuApp, refreshKey: Int) {
                 (daysFromStart / 7).coerceIn(0, numWeeks - 1)
             }
 
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Row(verticalAlignment = Alignment.Top) {
-                    Column {
-                        Box(modifier = Modifier.width(hmLabelWidth).height(16.dp))
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(hmGap),
-                            modifier = Modifier.padding(top = 6.dp)
-                        ) {
-                            HeatmapDayLabels.forEach { label ->
-                                Box(
-                                    modifier = Modifier.width(hmLabelWidth).height(hmCellSize),
-                                    contentAlignment = Alignment.CenterEnd
-                                ) {
-                                    Text(label, color = KairuMuted, fontSize = 9.sp, maxLines = 1, softWrap = false)
+            Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                Column {
+                    Row(horizontalArrangement = Arrangement.spacedBy(hmGap), modifier = Modifier.height(16.dp)) {
+                        for (w in 0 until numWeeks) {
+                            val monthForCol = monthStartCols.entries.firstOrNull { it.value == w }?.key
+                            Box(modifier = Modifier.width(hmCellSize)) {
+                                if (monthForCol != null) {
+                                    Text(
+                                        MonthShortLabels[monthForCol - 1],
+                                        color = KairuBlue,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Visible
+                                    )
                                 }
                             }
                         }
                     }
-                    Spacer(Modifier.width(hmLabelGap))
-                    Box(modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                        Column {
-                            Row(horizontalArrangement = Arrangement.spacedBy(hmGap), modifier = Modifier.height(16.dp)) {
-                                for (w in 0 until numWeeks) {
-                                    val monthForCol = monthStartCols.entries.firstOrNull { it.value == w }?.key
-                                    Box(modifier = Modifier.width(hmCellSize)) {
-                                        if (monthForCol != null) {
-                                            Text(
-                                                MonthShortLabels[monthForCol - 1],
-                                                color = KairuBlue,
-                                                fontSize = 10.sp,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Visible
-                                            )
-                                        }
+                    Spacer(Modifier.height(6.dp))
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(hmGap)) {
+                        for (w in 0 until numWeeks) {
+                            Column(verticalArrangement = Arrangement.spacedBy(hmGap)) {
+                                for (r in 0 until 7) {
+                                    val date = firstMonday.plusDays((w * 7 + r).toLong())
+                                    val outsideYear = date.year != selectedYear
+                                    val future = date.isAfter(today)
+                                    val mins = minByDay[date] ?: 0L
+                                    val level = when {
+                                        mins == 0L -> 0
+                                        mins < 30 -> 1
+                                        mins < 60 -> 2
+                                        mins < 120 -> 3
+                                        else -> 4
                                     }
+                                    HeatmapDayCell(
+                                        date = date,
+                                        minutes = mins,
+                                        cellColor = HeatmapColors[level],
+                                        cellSize = hmCellSize,
+                                        empty = outsideYear || future
+                                    )
                                 }
                             }
-                            Spacer(Modifier.height(6.dp))
+                        }
+                    }
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(hmGap)) {
-                                for (w in 0 until numWeeks) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(hmGap)) {
-                                        for (r in 0 until 7) {
-                                            val date = firstMonday.plusDays((w * 7 + r).toLong())
-                                            val outsideYear = date.year != selectedYear
-                                            val future = date.isAfter(today)
-                                            val mins = minByDay[date] ?: 0L
-                                            val level = when {
-                                                mins == 0L -> 0
-                                                mins < 30 -> 1
-                                                mins < 60 -> 2
-                                                mins < 120 -> 3
-                                                else -> 4
-                                            }
-                                            HeatmapDayCell(
-                                                date = date,
-                                                minutes = mins,
-                                                cellColor = HeatmapColors[level],
-                                                cellSize = hmCellSize,
-                                                empty = outsideYear || future
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(hmGap)) {
-                                for (w in 0 until numWeeks) {
-                                    val monthForCol = monthStartCols.entries.firstOrNull { it.value == w }?.key
-                                    Box(modifier = Modifier.width(hmCellSize)) {
-                                        if (monthForCol != null) {
-                                            val mMin = byMonth[monthForCol] ?: 0L
-                                            Text(
-                                                fmtCompactMin(mMin),
-                                                color = KairuMuted,
-                                                fontSize = 10.sp,
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Visible
-                                            )
-                                        }
-                                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(hmGap)) {
+                        for (w in 0 until numWeeks) {
+                            val monthForCol = monthStartCols.entries.firstOrNull { it.value == w }?.key
+                            Box(modifier = Modifier.width(hmCellSize)) {
+                                if (monthForCol != null) {
+                                    val mMin = byMonth[monthForCol] ?: 0L
+                                    Text(
+                                        fmtCompactMin(mMin),
+                                        color = KairuMuted,
+                                        fontSize = 10.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Visible
+                                    )
                                 }
                             }
                         }
