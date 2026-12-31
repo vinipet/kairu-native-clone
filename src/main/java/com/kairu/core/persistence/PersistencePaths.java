@@ -11,6 +11,10 @@ public class PersistencePaths {
   public static String env = resolveEnv();
 
   private static String resolveEnv() {
+    String override = System.getProperty("kairu.env");
+    if (override != null && !override.trim().isEmpty() && !override.contains("${")) {
+      return override.trim();
+    }
     try (InputStream is = PersistencePaths.class.getClassLoader().getResourceAsStream("kairu.properties")) {
       if (is == null) {
         System.err.println("❌ FATAL ERROR: kairu.properties not found on the classpath!");

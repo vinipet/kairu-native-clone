@@ -33,6 +33,7 @@ build/
 .vscode/
 docs/
 kairu-stable.jar
+kairu-dev.jar
 AGENTS.md
 
 .gradle/
