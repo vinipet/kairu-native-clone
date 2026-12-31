@@ -702,28 +702,33 @@ private fun TagDeckTable(
                 rows.forEach { row ->
                     val interactionSource = remember { MutableInteractionSource() }
                     val hovered by interactionSource.collectIsHoveredAsState()
+                    val rowBg = when {
+                        hovered -> KairuSurface
+                        row.suggested -> Color(0xFF253248)
+                        else -> Color.Transparent
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .hoverable(interactionSource)
-                            .background(if (hovered) KairuSurface else Color.Transparent)
+                            .background(rowBg)
                             .clickable { onSelect(row.name) }
                             .padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                row.name,
-                                color = if (row.blocked) KairuMuted else KairuText,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (row.suggested) {
-                                Spacer(Modifier.width(6.dp))
-                                Text("←", color = KairuCyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
+                        Text(
+                            row.name,
+                            color = when {
+                                row.blocked -> KairuMuted
+                                row.suggested -> KairuCyan
+                                else -> KairuText
+                            },
+                            fontSize = 14.sp,
+                            fontWeight = if (row.suggested) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
                         Text(
                             fmtMinPt(row.todaySeconds / 60),
                             color = if (row.blocked) KairuMuted else KairuText,
