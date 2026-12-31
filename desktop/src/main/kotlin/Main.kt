@@ -51,6 +51,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.kairu.core.Bootstrap.Bootstrap
 import com.kairu.core.app.KairuApp
+import com.kairu.core.app.SessionSnapshot
 import com.kairu.core.persistence.GlobalConfigStore
 import com.kairu.core.persistence.PersistencePaths
 import com.kairu.core.session.Session
@@ -556,7 +557,7 @@ private fun FocusOverviewScreen(
                 selectedTag = it
             }
 
-            FocusTimerPanel(app = app, selectedTag = effectiveSelected, onNotify = onNotify, onRefresh = onRefresh)
+            FocusTimerPanel(app = app, activeSnapshot = activeSnapshot, selectedTag = effectiveSelected, onNotify = onNotify, onRefresh = onRefresh)
 
             val avgSecPerSession = if (overviewStats.todaySessions > 0) overviewStats.todaySeconds / overviewStats.todaySessions else 0L
             Text(
@@ -660,13 +661,14 @@ private fun TagDeckTable(
 @Composable
 private fun FocusTimerPanel(
     app: KairuApp,
+    activeSnapshot: SessionSnapshot?,
     selectedTag: String,
     onNotify: (String) -> Unit,
     onRefresh: () -> Unit
 ) {
     val manager = app.sessions()
     val config = app.config().current()
-    val active = app.currentSession().orElse(null)
+    val active = activeSnapshot
 
     Column(
         modifier = Modifier.fillMaxWidth().background(KairuMantle, RoundedCornerShape(6.dp)).padding(20.dp),
@@ -705,23 +707,21 @@ private fun FocusTimerPanel(
                 }
             }
         } else {
-            ActiveTimerContent(app, onNotify, onRefresh)
+            ActiveTimerContent(app, active, onNotify, onRefresh)
         }
     }
 }
 
 @Composable
-private fun ActiveTimerContent(app: KairuApp, onNotify: (String) -> Unit, onRefresh: () -> Unit) {
+private fun ActiveTimerContent(app: KairuApp, activeSnapshot: SessionSnapshot, onNotify: (String) -> Unit, onRefresh: () -> Unit) {
     val manager = app.sessions()
-    val runtime = manager.getCurrentRuntime() ?: return
-    val timer = manager.getTimer()
-    val isPomodoro = timer is PomodoroTimer
-    val isPaused = timer?.getState() == Timer.State.PAUSED
+    val isPomodoro = activeSnapshot.pomodoro()
+    val isPaused = activeSnapshot.paused()
 
-    var displayElapsedSec by remember { mutableStateOf(runtime.getDuration().seconds) }
+    var displayElapsedSec by remember { mutableStateOf(activeSnapshot.duration().seconds) }
 
-    LaunchedEffect(runtime.getSessionId(), isPaused) {
-        val anchorDuration = runtime.getDuration().seconds
+    LaunchedEffect(activeSnapshot.sessionId(), isPaused) {
+        val anchorDuration = activeSnapshot.duration().seconds
         val anchorWall = System.currentTimeMillis()
         displayElapsedSec = anchorDuration
         while (true) {
@@ -735,7 +735,7 @@ private fun ActiveTimerContent(app: KairuApp, onNotify: (String) -> Unit, onRefr
     val shownSeconds = if (isPomodoro) (focusSeconds - displayElapsedSec).coerceAtLeast(0L) else displayElapsedSec
     var confirmDiscard by remember { mutableStateOf(false) }
 
-    Text(runtime.getTag().getName(), color = KairuCyan, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+    Text(activeSnapshot.tag(), color = KairuCyan, fontSize = 16.sp, fontWeight = FontWeight.Medium)
     Text(
         if (isPaused) "Pausado" else (if (isPomodoro) "Pomodoro em foco" else "Focando"),
         color = KairuSubtext,
