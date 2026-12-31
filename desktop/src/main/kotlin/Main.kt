@@ -1,5 +1,9 @@
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,9 +60,6 @@ import com.kairu.core.persistence.GlobalConfigStore
 import com.kairu.core.persistence.PersistencePaths
 import com.kairu.core.session.Session
 import com.kairu.core.session.Tag
-import com.kairu.core.time.PomodoroTimer
-import com.kairu.core.time.StopResult
-import com.kairu.core.time.Timer
 import com.kairu.core.user.UserStore
 import java.time.Duration
 import java.time.LocalDate
@@ -66,19 +67,19 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
-private val KairuBg = Color(0xFF1E1E2E)
-private val KairuMantle = Color(0xFF181825)
-private val KairuSurface = Color(0xFF313244)
-private val KairuBorder = Color(0xFF3B3D52)
-private val KairuText = Color(0xFFD3D9E8)
-private val KairuSubtext = Color(0xFF9399B2)
-private val KairuMuted = Color(0xFF6C7086)
-private val KairuCyan = Color(0xFF89DCEB)
-private val KairuBlue = Color(0xFF7BA7D7)
-private val KairuOrange = Color(0xFFD08770)
-private val KairuGreen = Color(0xFFA3BE8C)
+internal val KairuBg = Color(0xFF1E1E2E)
+internal val KairuMantle = Color(0xFF181825)
+internal val KairuSurface = Color(0xFF313244)
+internal val KairuBorder = Color(0xFF3B3D52)
+internal val KairuText = Color(0xFFD3D9E8)
+internal val KairuSubtext = Color(0xFF9399B2)
+internal val KairuMuted = Color(0xFF6C7086)
+internal val KairuCyan = Color(0xFF89DCEB)
+internal val KairuBlue = Color(0xFF7BA7D7)
+internal val KairuOrange = Color(0xFFD08770)
+internal val KairuGreen = Color(0xFFA3BE8C)
 
-private val HeatmapColors = listOf(
+internal val HeatmapColors = listOf(
     Color(0xFF262837),
     Color(0xFF1E6823),
     Color(0xFF2A7B2C),
@@ -114,7 +115,7 @@ fun main() = application {
     }
 }
 
-private enum class Section(val label: String) {
+internal enum class Section(val label: String) {
     FOQUE("Foco"),
     TAGS("Tags"),
     HISTORY("Histórico"),
@@ -122,7 +123,7 @@ private enum class Section(val label: String) {
     CONFIG("Config")
 }
 
-private fun fmtHMS(seconds: Long): String {
+internal fun fmtHMS(seconds: Long): String {
     val s = seconds.coerceAtLeast(0L)
     val h = s / 3600
     val m = (s % 3600) / 60
@@ -130,7 +131,7 @@ private fun fmtHMS(seconds: Long): String {
     return if (h > 0) String.format("%d:%02d:%02d", h, m, sec) else String.format("%02d:%02d", m, sec)
 }
 
-private fun fmtMinPt(minutes: Long): String {
+internal fun fmtMinPt(minutes: Long): String {
     if (minutes < 60) return "${minutes} min"
     val h = minutes / 60
     val m = minutes % 60
@@ -138,7 +139,7 @@ private fun fmtMinPt(minutes: Long): String {
 }
 
 @Composable
-private fun AnkiButton(
+internal fun AnkiButton(
     text: String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -163,7 +164,7 @@ private fun AnkiButton(
 }
 
 @Composable
-private fun AnkiTextField(
+internal fun AnkiTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
@@ -194,6 +195,7 @@ fun App(app: KairuApp, onExit: () -> Unit) {
     var toast by remember { mutableStateOf<String?>(null) }
     var showCreateTag by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var inFocusMode by remember { mutableStateOf(false) }
 
     val refresh: () -> Unit = { refreshKey++ }
     val notify: (String) -> Unit = { toast = it }
@@ -210,6 +212,18 @@ fun App(app: KairuApp, onExit: () -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize().background(KairuBg)) {
+        if (inFocusMode) {
+            FocusModeScreen(
+                app = app,
+                refreshKey = refreshKey,
+                onExitFocus = {
+                    inFocusMode = false
+                    section = Section.FOQUE
+                    refresh()
+                }
+            )
+            return@Column
+        }
         TopMenuBar(
             profileName = profileName,
             onSelectSection = { section = it },
@@ -237,10 +251,29 @@ fun App(app: KairuApp, onExit: () -> Unit) {
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             when (section) {
-                Section.FOQUE -> FocusOverviewScreen(app, refreshKey, onNotify = notify, onRefresh = refresh)
+                Section.FOQUE -> FocusOverviewScreen(
+                    app = app,
+                    refreshKey = refreshKey,
+                    onStartFocus = { tagName ->
+                        try {
+                            if (app.currentSession().isEmpty) {
+                                val tag = app.tags().find(tagName).orElse(null)
+                                if (tag == null) {
+                                    notify("Tag '$tagName' não encontrada.")
+                                    return@FocusOverviewScreen
+                                }
+                                app.sessions().startSession(tag)
+                            }
+                            refresh()
+                            inFocusMode = true
+                        } catch (e: Exception) {
+                            notify(e.message ?: "Erro ao iniciar sessão.")
+                        }
+                    }
+                )
                 Section.TAGS -> TagsScreen(app, refreshKey, onNotify = notify, onRefresh = refresh)
                 Section.HISTORY -> HistoryScreen(app, refreshKey)
-                Section.STATS -> StatsScreen(app, refreshKey)
+                Section.STATS -> StatsScreen(app, refreshKey, onOpenFocus = { section = Section.FOQUE })
                 Section.CONFIG -> ConfigScreen(app, onNotify = notify, onRefresh = refresh)
             }
         }
@@ -276,9 +309,8 @@ fun App(app: KairuApp, onExit: () -> Unit) {
             onDismissRequest = { showAbout = false },
             backgroundColor = KairuSurface,
             contentColor = KairuText,
-            title = { Text("Sobre o Kairu") },
-            text = { Text("Timer de foco local-first. SQLite local por usuário; servidor de sync planejado.") },
-            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK", color = KairuCyan) } }
+            text = { Text("MANDA MSG PO PET PORRA", color = KairuText, fontSize = 18.sp, fontWeight = FontWeight.Bold) },
+            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("Fechar", color = KairuSubtext, fontSize = 12.sp) } }
         )
     }
 }
@@ -422,12 +454,13 @@ private fun CreateTagDialog(onDismiss: () -> Unit, onCreate: (String, Int?, Int?
 private class TagRowInfo(
     val name: String,
     val todaySeconds: Long,
-    val todaySessions: Int,
     val dailyQuota: Int?,
-    val dailyDone: Int
+    val dailyDone: Int,
+    val weeklyQuota: Int?,
+    val weeklyDone: Int
 )
 
-private class OverviewStats(
+internal class OverviewStats(
     val todaySeconds: Long,
     val todaySessions: Int,
     val dailyAverageMinutes: Long,
@@ -437,7 +470,7 @@ private class OverviewStats(
     val minutesByDay: Map<LocalDate, Long>
 )
 
-private fun buildOverviewStats(sessions: List<Session>, zone: ZoneId, dailyGoal: Int, currentStreak: Int): OverviewStats {
+internal fun buildOverviewStats(sessions: List<Session>, zone: ZoneId, dailyGoal: Int, currentStreak: Int): OverviewStats {
     val today = LocalDate.now(zone)
     val secondsByDay = HashMap<LocalDate, Long>()
     val countByDay = HashMap<LocalDate, Int>()
@@ -473,6 +506,12 @@ private fun buildOverviewStats(sessions: List<Session>, zone: ZoneId, dailyGoal:
 
     var longest = 0
     var run = 0
+    var computedCurrent = 0
+    var curCursor = if (goalMet(today)) today else today.minusDays(1)
+    while (goalMet(curCursor)) {
+        computedCurrent++
+        curCursor = curCursor.minusDays(1)
+    }
     val firstDay = sessions.minOfOrNull { it.getStartedAt().atZone(zone).toLocalDate() } ?: today
     var cursor = firstDay
     while (!cursor.isAfter(today)) {
@@ -494,70 +533,72 @@ private fun buildOverviewStats(sessions: List<Session>, zone: ZoneId, dailyGoal:
         dailyAverageMinutes = last365Minutes / windowDays,
         daysLearnedPercent = ((daysLearned * 100) / windowDays).toInt(),
         longestStreak = longest,
-        currentStreak = currentStreak,
+        currentStreak = computedCurrent,
         minutesByDay = minutesByDay
     )
+}
+
+@Composable
+internal fun goalMetForDay(seconds: Long, sessionCount: Int, dailyGoal: Int): Boolean {
+    return seconds >= dailyGoal * 3600L || sessionCount >= dailyGoal
 }
 
 @Composable
 private fun FocusOverviewScreen(
     app: KairuApp,
     refreshKey: Int,
-    onNotify: (String) -> Unit,
-    onRefresh: () -> Unit
+    onStartFocus: (String) -> Unit
 ) {
     val config = app.config().current()
     val zone = config.zoneId()
     val tags = remember(refreshKey) { app.tags().listAll() }
     val sessions = remember(refreshKey) { app.sessionRepository().findAll() }
-    val quotaStatus = remember(refreshKey) { app.quotas().getStatus().associateBy { it.tag() } }
     val today = LocalDate.now(zone)
+    val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
 
     val rows = remember(refreshKey) {
         tags.map { tag ->
             val name = tag.getName()
-            var secs = 0L
-            var count = 0
+            var todaySecs = 0L
+            var todayCount = 0
+            var weekCount = 0
             for (s in sessions) {
-                if (s.getTag().getName() == name && s.getStartedAt().atZone(zone).toLocalDate() == today) {
-                    secs += s.getTotalDuration().seconds
-                    count++
+                if (s.getTag().getName() != name) continue
+                val d = s.getStartedAt().atZone(zone).toLocalDate()
+                if (d == today) {
+                    todaySecs += s.getTotalDuration().seconds
+                    todayCount++
+                }
+                if (!d.isBefore(monday) && d.isBefore(monday.plusDays(7))) {
+                    weekCount++
                 }
             }
             TagRowInfo(
                 name = name,
-                todaySeconds = secs,
-                todaySessions = count,
+                todaySeconds = todaySecs,
                 dailyQuota = tag.getDailyQuota(),
-                dailyDone = quotaStatus[name]?.dailyDone() ?: count
+                dailyDone = todayCount,
+                weeklyQuota = tag.getWeeklyQuota(),
+                weeklyDone = weekCount
             )
         }
     }
 
-    var selectedTag by remember { mutableStateOf("") }
-    val effectiveSelected = run {
-        if (rows.any { it.name == selectedTag }) selectedTag
-        else rows.firstOrNull()?.name ?: ""
-    }
-
     val overviewStats = remember(refreshKey) {
-        buildOverviewStats(sessions, zone, config.dailyGoal(), app.analytics().getCurrentStreak())
+        buildOverviewStats(sessions, zone, config.dailyGoal(), 0)
     }
-    val activeSnapshot = app.currentSession().orElse(null)
 
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Column(
-            modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            TagDeckTable(rows = rows, selectedTag = effectiveSelected, enabled = activeSnapshot == null) {
-                selectedTag = it
-            }
+            Text("Clique em uma tag para iniciar o foco.", color = KairuMuted, fontSize = 12.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
 
-            FocusTimerPanel(app = app, activeSnapshot = activeSnapshot, selectedTag = effectiveSelected, onNotify = onNotify, onRefresh = onRefresh)
+            TagDeckTable(rows = rows) { name -> onStartFocus(name) }
 
             val avgSecPerSession = if (overviewStats.todaySessions > 0) overviewStats.todaySeconds / overviewStats.todaySessions else 0L
             Text(
@@ -594,19 +635,17 @@ private fun FocusOverviewScreen(
 @Composable
 private fun TagDeckTable(
     rows: List<TagRowInfo>,
-    selectedTag: String,
-    enabled: Boolean,
     onSelect: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier.fillMaxWidth().background(KairuMantle).padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth().background(KairuMantle).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("Tag", color = KairuSubtext, fontSize = 13.sp, modifier = Modifier.weight(1f))
-            Text("Hoje", color = KairuBlue, fontSize = 13.sp, modifier = Modifier.width(76.dp))
-            Text("Sessões", color = KairuOrange, fontSize = 13.sp, modifier = Modifier.width(76.dp))
-            Text("Cota", color = KairuGreen, fontSize = 13.sp, modifier = Modifier.width(64.dp))
+            Text("Tag", color = KairuSubtext, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            Text("Hoje", color = KairuBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(84.dp))
+            Text("Cota diária", color = KairuBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(110.dp))
+            Text("Cota semanal", color = KairuBlue, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, textAlign = TextAlign.End, modifier = Modifier.width(118.dp))
         }
 
         if (rows.isEmpty()) {
@@ -617,183 +656,42 @@ private fun TagDeckTable(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 200.dp)
+                    .heightIn(max = 420.dp)
                     .verticalScroll(rememberScrollState())
                     .background(KairuMantle)
             ) {
                 rows.forEach { row ->
-                    val selected = row.name == selectedTag
-                    val remaining = row.dailyQuota?.let { (it - row.dailyDone).coerceAtLeast(0) }
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val hovered by interactionSource.collectIsHoveredAsState()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(if (selected) KairuSurface else Color.Transparent)
-                            .clickable(enabled = enabled) { onSelect(row.name) }
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
+                            .hoverable(interactionSource)
+                            .background(if (hovered) KairuSurface else Color.Transparent)
+                            .clickable { onSelect(row.name) }
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Text(row.name, color = KairuText, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text(fmtMinPt(row.todaySeconds / 60), color = KairuText, fontSize = 14.sp, textAlign = TextAlign.End, modifier = Modifier.width(84.dp))
                         Text(
-                            row.name,
-                            color = if (selected) KairuCyan else KairuText,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            text = if (row.dailyQuota == null) "—" else "${row.dailyDone}/${row.dailyQuota}",
+                            color = if (row.dailyQuota != null && row.dailyDone >= row.dailyQuota) KairuGreen else KairuText,
                             fontSize = 14.sp,
-                            modifier = Modifier.weight(1f)
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(110.dp)
                         )
-                        Text("${row.todaySeconds / 60}m", color = KairuBlue, fontSize = 14.sp, modifier = Modifier.width(76.dp))
-                        Text("${row.todaySessions}", color = KairuOrange, fontSize = 14.sp, modifier = Modifier.width(76.dp))
                         Text(
-                            text = if (row.dailyQuota == null) "—" else "$remaining",
-                            color = when (remaining) {
-                                null -> KairuMuted
-                                0 -> KairuGreen
-                                else -> KairuOrange
-                            },
+                            text = if (row.weeklyQuota == null) "—" else "${row.weeklyDone}/${row.weeklyQuota}",
+                            color = if (row.weeklyQuota != null && row.weeklyDone >= row.weeklyQuota) KairuGreen else KairuText,
                             fontSize = 14.sp,
-                            modifier = Modifier.width(64.dp)
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(118.dp)
                         )
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun FocusTimerPanel(
-    app: KairuApp,
-    activeSnapshot: SessionSnapshot?,
-    selectedTag: String,
-    onNotify: (String) -> Unit,
-    onRefresh: () -> Unit
-) {
-    val manager = app.sessions()
-    val config = app.config().current()
-    val active = activeSnapshot
-
-    Column(
-        modifier = Modifier.fillMaxWidth().background(KairuMantle, RoundedCornerShape(6.dp)).padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        if (active == null) {
-            var pomodoro by remember { mutableStateOf(true) }
-            val previewSeconds = if (pomodoro) config.focusMinutes() * 60L else 0L
-
-            Text(selectedTag.ifBlank { "Selecione uma tag acima" }, color = KairuCyan, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-            Text(fmtHMS(previewSeconds), color = KairuText, fontSize = 56.sp, fontWeight = FontWeight.Bold)
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AnkiButton("Clássico", primary = !pomodoro, onClick = { pomodoro = false })
-                AnkiButton("Pomodoro (${config.focusMinutes()}/${config.shortBreakMinutes()})", primary = pomodoro) { pomodoro = true }
-            }
-
-            AnkiButton(
-                text = "ESTUDAR AGORA",
-                modifier = Modifier.width(220.dp),
-                enabled = selectedTag.isNotBlank(),
-                primary = true
-            ) {
-                val tag = app.tags().find(selectedTag).orElse(null)
-                if (tag == null) {
-                    onNotify("Escolha uma tag válida para iniciar.")
-                } else {
-                    try {
-                        if (pomodoro) manager.startPomodoroSession(tag) else manager.startSession(tag)
-                        onRefresh()
-                        onNotify("Sessão iniciada em ${tag.getName()}.")
-                    } catch (e: Exception) {
-                        onNotify(e.message ?: "Erro ao iniciar sessão.")
-                    }
-                }
-            }
-        } else {
-            ActiveTimerContent(app, active, onNotify, onRefresh)
-        }
-    }
-}
-
-@Composable
-private fun ActiveTimerContent(app: KairuApp, activeSnapshot: SessionSnapshot, onNotify: (String) -> Unit, onRefresh: () -> Unit) {
-    val manager = app.sessions()
-    val isPomodoro = activeSnapshot.pomodoro()
-    val isPaused = activeSnapshot.paused()
-
-    var displayElapsedSec by remember { mutableStateOf(activeSnapshot.duration().seconds) }
-
-    LaunchedEffect(activeSnapshot.sessionId(), isPaused) {
-        val anchorDuration = activeSnapshot.duration().seconds
-        val anchorWall = System.currentTimeMillis()
-        displayElapsedSec = anchorDuration
-        while (true) {
-            val now = System.currentTimeMillis()
-            displayElapsedSec = if (!isPaused) anchorDuration + (now - anchorWall) / 1000L else anchorDuration
-            delay(200)
-        }
-    }
-
-    val focusSeconds = app.config().current().focusMinutes() * 60L
-    val shownSeconds = if (isPomodoro) (focusSeconds - displayElapsedSec).coerceAtLeast(0L) else displayElapsedSec
-    var confirmDiscard by remember { mutableStateOf(false) }
-
-    Text(activeSnapshot.tag(), color = KairuCyan, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-    Text(
-        if (isPaused) "Pausado" else (if (isPomodoro) "Pomodoro em foco" else "Focando"),
-        color = KairuSubtext,
-        fontSize = 13.sp
-    )
-    Text(fmtHMS(shownSeconds), color = KairuText, fontSize = 64.sp, fontWeight = FontWeight.Bold)
-
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        AnkiButton(
-            text = if (isPaused) "Retomar" else "Pausar",
-            primary = isPaused
-        ) {
-            try {
-                if (isPaused) manager.resumeSession() else manager.pauseSession()
-                onRefresh()
-            } catch (e: Exception) {
-                onNotify(e.message ?: "Erro ao pausar/retomar.")
-            }
-        }
-        AnkiButton("Encerrar") {
-            try {
-                when (manager.stopSession()) {
-                    StopResult.SUCCESS -> {
-                        onRefresh()
-                        onNotify("Sessão salva!")
-                    }
-                    StopResult.TOO_SHORT -> confirmDiscard = true
-                    else -> onNotify("Não foi possível encerrar a sessão.")
-                }
-            } catch (e: Exception) {
-                onNotify(e.message ?: "Erro ao encerrar.")
-            }
-        }
-    }
-
-    if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            backgroundColor = KairuSurface,
-            contentColor = KairuText,
-            title = { Text("Sessão muito curta") },
-            text = { Text("Não atingiu o mínimo de ${app.config().current().minSessionMinutes()} min e não será salva. Descartar?") },
-            confirmButton = {
-                TextButton(onClick = {
-                    try {
-                        manager.cancelSession()
-                        confirmDiscard = false
-                        onRefresh()
-                        onNotify("Sessão descartada.")
-                    } catch (e: Exception) {
-                        onNotify(e.message ?: "Erro ao descartar.")
-                    }
-                }) { Text("Descartar", color = KairuOrange) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) { Text("Continuar", color = KairuCyan) }
-            }
-        )
     }
 }
 
@@ -986,49 +884,6 @@ private fun HistoryScreen(app: KairuApp, refreshKey: Int) {
 }
 
 @Composable
-private fun StatsScreen(app: KairuApp, refreshKey: Int) {
-    val tagStats = remember(refreshKey) { app.analytics().getAllTagsStats() }
-    val recent = remember(refreshKey) { app.analytics().getRecentDaysStats(14) }
-    val streak = remember(refreshKey) { app.analytics().getCurrentStreak() }
-
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        Text("Estatísticas", color = KairuText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-        Text("Sequência atual: $streak dias", color = KairuCyan, fontSize = 14.sp)
-
-        Text("Últimos 14 dias", color = KairuText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        Row(
-            modifier = Modifier.fillMaxWidth().background(KairuMantle, RoundedCornerShape(6.dp)).padding(16.dp).height(140.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.Bottom
-        ) {
-            val maxMin = (recent.maxOfOrNull { it.totalMinutes() } ?: 0L).coerceAtLeast(1L)
-            recent.forEach { m ->
-                val barHeight = ((m.totalMinutes().toFloat() / maxMin) * 96).coerceAtLeast(2f)
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("${m.totalMinutes()}", color = KairuSubtext, fontSize = 10.sp)
-                    Box(modifier = Modifier.width(18.dp).height(barHeight.dp).background(KairuBlue, RoundedCornerShape(2.dp)))
-                    Text(m.groupKey().takeLast(5), color = KairuMuted, fontSize = 9.sp)
-                }
-            }
-        }
-
-        Text("Por tag (total)", color = KairuText, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        tagStats.sortedByDescending { it.totalMinutes() }.forEach { m ->
-            Row(
-                modifier = Modifier.fillMaxWidth().background(KairuMantle, RoundedCornerShape(4.dp)).padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(m.groupKey(), color = KairuText)
-                Text("${m.totalMinutes()} min · ${m.sessionCount()} sessões", color = KairuSubtext, fontSize = 13.sp)
-            }
-        }
-    }
-}
-
-@Composable
 private fun ConfigScreen(app: KairuApp, onNotify: (String) -> Unit, onRefresh: () -> Unit) {
     val initial = app.config().current()
     var dailyGoal by remember(initial) { mutableStateOf(initial.dailyGoal().toString()) }
@@ -1047,14 +902,30 @@ private fun ConfigScreen(app: KairuApp, onNotify: (String) -> Unit, onRefresh: (
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("Configurações", color = KairuText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AnkiTextField(dailyGoal, { dailyGoal = it.filter(Char::isDigit) }, "Meta diária", Modifier.weight(1f))
-                AnkiTextField(minSessionMinutes, { minSessionMinutes = it.filter(Char::isDigit) }, "Sessão mínima (min)", Modifier.weight(1f))
+            Text("Meta diária: o valor vale em sessões OU em horas — basta bater um dos dois (o que vier primeiro).", color = KairuSubtext, fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                AnkiTextField(dailyGoal, { dailyGoal = it.filter(Char::isDigit) }, "Meta em sessões", Modifier.weight(1f))
+                AnkiTextField(dailyGoal, { dailyGoal = it.filter(Char::isDigit) }, "Meta em horas", Modifier.weight(1f))
+                OutlinedTextField(
+                    value = "OU (o que vier 1º)",
+                    onValueChange = {},
+                    enabled = false,
+                    label = { Text("Regra (travada)", fontSize = 13.sp) },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    colors = TextFieldDefaults.outlinedTextFieldColors(
+                        disabledTextColor = KairuText,
+                        disabledBorderColor = KairuBlue,
+                        disabledLabelColor = KairuBlue,
+                        backgroundColor = KairuMantle
+                    )
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 AnkiTextField(focusMinutes, { focusMinutes = it.filter(Char::isDigit) }, "Foco (min)", Modifier.weight(1f))
                 AnkiTextField(shortBreakMinutes, { shortBreakMinutes = it.filter(Char::isDigit) }, "Pausa curta (min)", Modifier.weight(1f))
                 AnkiTextField(focusCountPerCycle, { focusCountPerCycle = it.filter(Char::isDigit) }, "Focos por ciclo", Modifier.weight(1f))
+                AnkiTextField(minSessionMinutes, { minSessionMinutes = it.filter(Char::isDigit) }, "Sessão mínima (min)", Modifier.weight(1f))
             }
             AnkiTextField(timezone, { timezone = it }, "Timezone (IANA)", Modifier.fillMaxWidth())
             AnkiTextField(luaDir, { luaDir = it }, "Pasta de mods Lua", Modifier.fillMaxWidth())
