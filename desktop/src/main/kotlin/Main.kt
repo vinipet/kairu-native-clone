@@ -42,6 +42,7 @@ import androidx.compose.material.TextFieldDefaults
 import androidx.compose.material.darkColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,9 +65,21 @@ import com.kairu.core.persistence.PersistencePaths
 import com.kairu.core.session.Session
 import com.kairu.core.session.Tag
 import com.kairu.core.user.UserStore
+import java.awt.Frame
+import java.io.BufferedReader
+import java.io.IOException
+import java.io.InputStreamReader
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
 import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
 import java.nio.channels.OverlappingFileLockException
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
 import java.nio.file.StandardOpenOption
+import javax.swing.SwingUtilities
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
@@ -107,12 +120,17 @@ private val KairuColors = darkColors(
     onError = KairuMantle
 )
 
+private const val APP_WINDOW_TITLE = "PO4"
+
 private var instanceLockChannel: FileChannel? = null
+private var instanceLock: FileLock? = null
+private var focusServerSocket: ServerSocket? = null
+private var focusWindowCallback: (() -> Unit)? = null
 
 private fun acquireInstanceLock(): Boolean {
     val lockPath = PersistencePaths.dataDir().resolve("desktop.lock")
     try {
-        java.nio.file.Files.createDirectories(lockPath.parent)
+        Files.createDirectories(lockPath.parent)
         val channel = FileChannel.open(lockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE)
         val lock = try {
             channel.tryLock()
@@ -124,26 +142,106 @@ private fun acquireInstanceLock(): Boolean {
             return false
         }
         instanceLockChannel = channel
+        instanceLock = lock
         return true
-    } catch (e: java.io.IOException) {
+    } catch (e: IOException) {
         System.err.println("Aviso: nao foi possivel criar lock de instancia (${e.message}); iniciando mesmo assim.")
         return true
     }
 }
 
+private fun notifyRunningInstance(): Boolean {
+    val portFile = PersistencePaths.dataDir().resolve("desktop.port")
+    repeat(4) { attempt ->
+        try {
+            val port = Files.readString(portFile, StandardCharsets.UTF_8).trim().toInt()
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress(InetAddress.getLoopbackAddress(), port), 800)
+                socket.soTimeout = 800
+                val out = socket.getOutputStream()
+                out.write("show\n".toByteArray(StandardCharsets.UTF_8))
+                out.flush()
+                socket.getInputStream().read()
+            }
+            return true
+        } catch (_: Exception) {
+            if (attempt < 3) Thread.sleep(150)
+        }
+    }
+    return false
+}
+
+private fun startFocusServer() {
+    try {
+        val portFile = PersistencePaths.dataDir().resolve("desktop.port")
+        val server = ServerSocket().apply {
+            reuseAddress = true
+            bind(InetSocketAddress(InetAddress.getLoopbackAddress(), 0))
+        }
+        focusServerSocket = server
+        Files.writeString(portFile, server.localPort.toString(), StandardCharsets.UTF_8)
+        Runtime.getRuntime().addShutdownHook(Thread {
+            runCatching { Files.deleteIfExists(portFile) }
+            runCatching { server.close() }
+        })
+        Thread({
+            while (!server.isClosed) {
+                try {
+                    server.accept().use { client ->
+                        client.soTimeout = 2000
+                        val reader = BufferedReader(InputStreamReader(client.getInputStream(), StandardCharsets.UTF_8))
+                        if (reader.readLine() == "show") {
+                            SwingUtilities.invokeLater { focusWindowCallback?.invoke() }
+                            val out = client.getOutputStream()
+                            out.write(1)
+                            out.flush()
+                        }
+                    }
+                } catch (_: IOException) {
+                    if (server.isClosed) break
+                }
+            }
+        }, "po4-focus-listener").apply {
+            isDaemon = true
+            start()
+        }
+    } catch (e: IOException) {
+        System.err.println("Aviso: nao foi possivel abrir canal local de foco (${e.message}).")
+    }
+}
+
 fun main() {
     if (!acquireInstanceLock()) {
-        println("Kairu Desktop ja esta aberto para este ambiente; instancia duplicada encerrada.")
+        if (notifyRunningInstance()) {
+            println("PO4 ja esta aberto para este ambiente; trazendo a janela para frente.")
+        } else {
+            println("PO4 ja esta aberto para este ambiente; instancia duplicada encerrada.")
+        }
         exitProcess(0)
     }
+    startFocusServer()
     application {
         val app = remember { Bootstrap.createFileApp() }
+        val windowState = rememberWindowState(width = 1100.dp, height = 860.dp)
         Window(
             onCloseRequest = ::exitApplication,
-            title = "Kairu",
+            title = APP_WINDOW_TITLE,
             icon = painterResource("icon.png"),
-            state = rememberWindowState(width = 1100.dp, height = 860.dp)
+            state = windowState
         ) {
+            SideEffect {
+                focusWindowCallback = {
+                    windowState.isMinimized = false
+                    val target = Frame.getFrames().firstOrNull { it.isDisplayable && it.title == APP_WINDOW_TITLE }
+                        ?: Frame.getFrames().firstOrNull { it.isDisplayable }
+                    target?.let { w ->
+                        w.isVisible = true
+                        w.extendedState = w.extendedState and Frame.ICONIFIED.inv()
+                        w.toFront()
+                        w.requestFocus()
+                    }
+                }
+            }
             MaterialTheme(colors = KairuColors) {
                 Surface(modifier = Modifier.fillMaxSize(), color = KairuBg) {
                     App(app, onExit = ::exitApplication)

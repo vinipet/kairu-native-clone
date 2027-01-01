@@ -506,7 +506,7 @@ private fun StatsOverviewTab(app: KairuApp, refreshKey: Int) {
             }
         }
 
-        StatCard(title = "Foco acumulado", subtitle = "Seus totais desde que começou a usar o Kairu", modifier = Modifier.fillMaxWidth()) {
+        StatCard(title = "Foco acumulado", subtitle = "Seus totais desde que começou a usar o PO4", modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.SpaceAround) {
                 MetricBlock("Tempo total focado", fmtMinPt(totalMinAll), valueColor = KairuBlue)
                 MetricBlock("Total de sessões", allSessions.size.toString(), valueColor = KairuCyan)

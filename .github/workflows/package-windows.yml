@@ -89,23 +89,43 @@ jobs:
         shell: pwsh
         run: .\gradlew.bat --no-daemon packageExe createDistributable "-PkairuVersion=${{ steps.resolve.outputs.version }}" --console=plain
 
+      - name: Smoke test portable app
+        shell: pwsh
+        run: |
+          $appExe = "desktop/build/compose/binaries/main/app/PO4/PO4.exe"
+          if (-not (Test-Path $appExe)) { throw "PO4.exe not found at $appExe" }
+          $smokeHome = Join-Path $env:RUNNER_TEMP "po4-smoke-home"
+          New-Item -ItemType Directory -Force -Path $smokeHome | Out-Null
+          $env:_JAVA_OPTIONS = "-Duser.home=$smokeHome -Dkairu.env=cismoke"
+          $proc = Start-Process -FilePath $appExe -PassThru
+          try {
+            Start-Sleep -Seconds 15
+            $proc.Refresh()
+            if ($proc.HasExited) {
+              throw "PO4.exe exited early with code $($proc.ExitCode) during smoke test"
+            }
+            Write-Host "Smoke test passed: PO4.exe stayed running for 15s."
+          } finally {
+            if (-not $proc.HasExited) { Stop-Process -Id $proc.Id -Force }
+          }
+
       - name: Collect artifacts
         shell: pwsh
         run: |
           $version = "${{ steps.resolve.outputs.version }}"
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Copy-Item "desktop/build/compose/binaries/main/exe/*.exe" -Destination dist/ -Force
-          $appDir = "desktop/build/compose/binaries/main/app/Kairu"
-          if (-not (Test-Path (Join-Path $appDir 'Kairu.exe'))) {
+          $appDir = "desktop/build/compose/binaries/main/app/PO4"
+          if (-not (Test-Path (Join-Path $appDir 'PO4.exe'))) {
             throw "Portable app dir not found at $appDir"
           }
-          Compress-Archive -Path $appDir -DestinationPath "dist/Kairu-$version-portable-win-x64.zip" -Force
+          Compress-Archive -Path $appDir -DestinationPath "dist/PO4-$version-portable-win-x64.zip" -Force
           Get-ChildItem dist
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kairu-windows-${{ steps.resolve.outputs.version }}
+          name: po4-windows-${{ steps.resolve.outputs.version }}
           path: dist/*
           if-no-files-found: error
           retention-days: 14
@@ -123,5 +143,5 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $files --clobber
           } else {
-            gh release create $tag $files --title "Kairu $tag" --target "${{ github.sha }}" --generate-notes --latest
+            gh release create $tag $files --title "PO4 $tag" --target "${{ github.sha }}" --generate-notes --latest
           }

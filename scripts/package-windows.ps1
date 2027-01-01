@@ -88,9 +88,9 @@ try {
         Copy-Item (Join-Path $repoRoot "desktop\build\compose\binaries\main\msi\*.msi") -Destination $outDir -Force
     }
 
-    $appDir = Join-Path $repoRoot "desktop\build\compose\binaries\main\app\Kairu"
-    if (Test-Path (Join-Path $appDir "Kairu.exe")) {
-        Compress-Archive -Path $appDir -DestinationPath (Join-Path $outDir "Kairu-$Version-portable-win-x64.zip") -Force
+    $appDir = Join-Path $repoRoot "desktop\build\compose\binaries\main\app\PO4"
+    if (Test-Path (Join-Path $appDir "PO4.exe")) {
+        Compress-Archive -Path $appDir -DestinationPath (Join-Path $outDir "PO4-$Version-portable-win-x64.zip") -Force
     }
 
     Get-ChildItem $outDir | Format-Table Name, Length -AutoSize

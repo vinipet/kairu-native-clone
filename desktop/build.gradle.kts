@@ -27,15 +27,17 @@ compose.desktop {
         jvmArgs("-Dkairu.env=$kairuEnv")
 
         nativeDistributions {
-            packageName = "Kairu"
+            modules("java.sql", "java.naming", "jdk.charsets", "jdk.localedata")
+
+            packageName = "PO4"
             packageVersion = kairuVersion
             vendor = "vinipet"
-            description = "Kairu - Focus timer and study quota tracker"
+            description = "PO4 - Focus timer and study quota tracker"
             copyright = "Copyright (C) 2027 vinipet"
 
             windows {
                 iconFile.set(project.file("src/main/resources/icon.ico"))
-                menuGroup = "Kairu"
+                menuGroup = "PO4"
                 menu = true
                 shortcut = true
                 dirChooser = false
@@ -46,7 +48,7 @@ compose.desktop {
 
             linux {
                 iconFile.set(project.file("src/main/resources/icon.png"))
-                packageName = "kairu"
+                packageName = "po4"
                 shortcut = true
                 menuGroup = "Education"
                 appCategory = "Utility"
