@@ -1,0 +1,127 @@
+name: Package Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version x.y.z (numeric triplet, required by MSI/WiX)"
+        required: true
+        default: "0.1.0"
+      publish_release:
+        description: "Also create/update GitHub Release v<version>"
+        type: boolean
+        required: false
+        default: false
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21 (with jpackage)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Resolve version and tool paths
+        id: resolve
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}"
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $version = "${{ inputs.version }}"
+          }
+          $version = $version.Trim()
+          if ($version.StartsWith("v")) { $version = $version.Substring(1) }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Invalid version '$version'. Use numeric x.y.z (ex: 0.1.0)."
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+          $javaHome = $env:JAVA_HOME
+          if (-not (Test-Path (Join-Path $javaHome 'bin\jpackage.exe'))) {
+            $cand = Get-ChildItem 'C:\Program Files\Eclipse Adoptium', 'C:\Program Files\Java' -Directory -ErrorAction SilentlyContinue |
+              Where-Object { $_.Name -like 'jdk-21*' } |
+              Where-Object { Test-Path (Join-Path $_.FullName 'bin\jpackage.exe') } |
+              Select-Object -First 1
+            if (-not $cand) { throw "JDK 21 with jpackage.exe not found" }
+            $javaHome = $cand.FullName
+            "JAVA_HOME=$javaHome" >> $env:GITHUB_ENV
+            "$javaHome\bin" >> $env:GITHUB_PATH
+          }
+          "JAVA_HOME=$javaHome" >> $env:GITHUB_ENV
+
+          $wixDirs = @(
+            "${env:ProgramFiles(x86)}\WiX Toolset v3.11\bin",
+            "${env:ProgramFiles(x86)}\WiX Toolset v3.14\bin"
+          )
+          if ($env:WIX) { $wixDirs += (Join-Path $env:WIX 'bin') }
+          $wixBin = $wixDirs | Where-Object { Test-Path (Join-Path $_ 'candle.exe') } | Select-Object -First 1
+          if (-not $wixBin) {
+            $cmd = Get-Command candle.exe -ErrorAction SilentlyContinue
+            if ($cmd) { $wixBin = Split-Path $cmd.Source }
+          }
+          if (-not $wixBin) {
+            choco install wixtoolset --version=3.11.2 --no-progress -y
+            $wixBin = "${env:ProgramFiles(x86)}\WiX Toolset v3.11\bin"
+          }
+          if (-not (Test-Path (Join-Path $wixBin 'candle.exe'))) {
+            throw "WiX 3 candle.exe not found"
+          }
+          "$wixBin" >> $env:GITHUB_PATH
+
+      - name: Build and install core (stable profile)
+        run: mvn -B -P stable "-DskipTests" install
+
+      - name: Build Windows installer (.exe) and portable app
+        working-directory: desktop
+        shell: pwsh
+        run: .\gradlew.bat --no-daemon packageExe createDistributable "-PkairuVersion=${{ steps.resolve.outputs.version }}" --console=plain
+
+      - name: Collect artifacts
+        shell: pwsh
+        run: |
+          $version = "${{ steps.resolve.outputs.version }}"
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item "desktop/build/compose/binaries/main/exe/*.exe" -Destination dist/ -Force
+          $appDir = "desktop/build/compose/binaries/main/app/Kairu"
+          if (-not (Test-Path (Join-Path $appDir 'Kairu.exe'))) {
+            throw "Portable app dir not found at $appDir"
+          }
+          Compress-Archive -Path $appDir -DestinationPath "dist/Kairu-$version-portable-win-x64.zip" -Force
+          Get-ChildItem dist
+
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kairu-windows-${{ steps.resolve.outputs.version }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "v${{ steps.resolve.outputs.version }}"
+          $files = Get-ChildItem -Path dist -File | Where-Object { $_.Extension -in '.exe', '.zip' } | ForEach-Object { $_.FullName }
+          if ($files.Count -eq 0) { throw "No installer files found to upload" }
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $files --clobber
+          } else {
+            gh release create $tag $files --title "Kairu $tag" --target "${{ github.sha }}" --generate-notes --latest
+          }

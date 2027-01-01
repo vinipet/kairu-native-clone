@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,10 +64,14 @@ import com.kairu.core.persistence.PersistencePaths
 import com.kairu.core.session.Session
 import com.kairu.core.session.Tag
 import com.kairu.core.user.UserStore
+import java.nio.channels.FileChannel
+import java.nio.channels.OverlappingFileLockException
+import java.nio.file.StandardOpenOption
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.system.exitProcess
 import kotlinx.coroutines.delay
 
 internal val KairuBg = Color(0xFF1E1E2E)
@@ -102,16 +107,47 @@ private val KairuColors = darkColors(
     onError = KairuMantle
 )
 
-fun main() = application {
-    val app = remember { Bootstrap.createFileApp() }
-    Window(
-        onCloseRequest = ::exitApplication,
-        title = "Kairu",
-        state = rememberWindowState(width = 1100.dp, height = 860.dp)
-    ) {
-        MaterialTheme(colors = KairuColors) {
-            Surface(modifier = Modifier.fillMaxSize(), color = KairuBg) {
-                App(app, onExit = ::exitApplication)
+private var instanceLockChannel: FileChannel? = null
+
+private fun acquireInstanceLock(): Boolean {
+    val lockPath = PersistencePaths.dataDir().resolve("desktop.lock")
+    try {
+        java.nio.file.Files.createDirectories(lockPath.parent)
+        val channel = FileChannel.open(lockPath, StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+        val lock = try {
+            channel.tryLock()
+        } catch (_: OverlappingFileLockException) {
+            null
+        }
+        if (lock == null) {
+            channel.close()
+            return false
+        }
+        instanceLockChannel = channel
+        return true
+    } catch (e: java.io.IOException) {
+        System.err.println("Aviso: nao foi possivel criar lock de instancia (${e.message}); iniciando mesmo assim.")
+        return true
+    }
+}
+
+fun main() {
+    if (!acquireInstanceLock()) {
+        println("Kairu Desktop ja esta aberto para este ambiente; instancia duplicada encerrada.")
+        exitProcess(0)
+    }
+    application {
+        val app = remember { Bootstrap.createFileApp() }
+        Window(
+            onCloseRequest = ::exitApplication,
+            title = "Kairu",
+            icon = painterResource("icon.png"),
+            state = rememberWindowState(width = 1100.dp, height = 860.dp)
+        ) {
+            MaterialTheme(colors = KairuColors) {
+                Surface(modifier = Modifier.fillMaxSize(), color = KairuBg) {
+                    App(app, onExit = ::exitApplication)
+                }
             }
         }
     }

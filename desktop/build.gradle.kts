@@ -1,3 +1,5 @@
+import org.gradle.jvm.tasks.Jar
+
 plugins {
     kotlin("jvm") version "2.0.21"
     id("org.jetbrains.compose") version "1.7.3"
@@ -16,12 +18,49 @@ dependencies {
     implementation("com.kairu:kairu-native-clone:0.0.1-SNAPSHOT")
 }
 
+val kairuVersion = providers.gradleProperty("kairuVersion").orElse("0.1.0").get()
+val kairuEnv = providers.gradleProperty("kairuEnv").orElse("stable").get()
+
 compose.desktop {
     application {
         mainClass = "MainKt"
+        jvmArgs("-Dkairu.env=$kairuEnv")
+
+        nativeDistributions {
+            packageName = "Kairu"
+            packageVersion = kairuVersion
+            vendor = "vinipet"
+            description = "Kairu - Focus timer and study quota tracker"
+            copyright = "Copyright (C) 2027 vinipet"
+
+            windows {
+                iconFile.set(project.file("src/main/resources/icon.ico"))
+                menuGroup = "Kairu"
+                menu = true
+                shortcut = true
+                dirChooser = false
+                perUserInstall = true
+                upgradeUuid = "6d9c4e2a-8f13-4b7d-9e5a-3c1f7a2b8d4e"
+                console = false
+            }
+
+            linux {
+                iconFile.set(project.file("src/main/resources/icon.png"))
+                packageName = "kairu"
+                shortcut = true
+                menuGroup = "Education"
+                appCategory = "Utility"
+            }
+        }
     }
 }
 
 kotlin {
     jvmToolchain(21)
+}
+
+afterEvaluate {
+    tasks.named<Jar>("packageUberJarForCurrentOS") {
+        archiveFileName.set("kairu-desktop-linux-x64-1.0.0.jar")
+    }
 }
