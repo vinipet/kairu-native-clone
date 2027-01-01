@@ -698,6 +698,7 @@ private fun FocusOverviewScreen(
     val tags = remember(refreshKey) { app.tags().listAll() }
     val sessions = remember(refreshKey) { app.sessionRepository().findAll() }
     val today = LocalDate.now(zone)
+    var selectedYear by remember { mutableStateOf(today.year) }
     val monday = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
 
     val rows = remember(refreshKey) {
@@ -767,7 +768,12 @@ private fun FocusOverviewScreen(
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
 
-            HeatmapCalendar(minutesByDay = overviewStats.minutesByDay, today = today)
+            HeatmapCalendar(
+                minutesByDay = overviewStats.minutesByDay,
+                selectedYear = selectedYear,
+                currentYear = today.year,
+                onYearChange = { selectedYear = it }
+            )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -900,9 +906,14 @@ private fun TagDeckTable(
 }
 
 @Composable
-private fun HeatmapCalendar(minutesByDay: Map<LocalDate, Long>, today: LocalDate) {
-    val yearStart = LocalDate.of(today.year, 1, 1)
-    val yearEnd = LocalDate.of(today.year, 12, 31)
+private fun HeatmapCalendar(
+    minutesByDay: Map<LocalDate, Long>,
+    selectedYear: Int,
+    currentYear: Int,
+    onYearChange: (Int) -> Unit
+) {
+    val yearStart = LocalDate.of(selectedYear, 1, 1)
+    val yearEnd = LocalDate.of(selectedYear, 12, 31)
     val startAligned = yearStart.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
     val totalSpanDays = java.time.temporal.ChronoUnit.DAYS.between(startAligned, yearEnd).toInt() + 1
     val weeks = (totalSpanDays + 6) / 7
@@ -910,7 +921,7 @@ private fun HeatmapCalendar(minutesByDay: Map<LocalDate, Long>, today: LocalDate
     val hmGap = 6.dp
 
     val monthStartCols = (1..12).associateWith { m ->
-        val firstOfMonth = LocalDate.of(today.year, m, 1)
+        val firstOfMonth = LocalDate.of(selectedYear, m, 1)
         val daysFromStart = java.time.temporal.ChronoUnit.DAYS.between(startAligned, firstOfMonth).toInt()
         (daysFromStart / 7).coerceIn(0, weeks - 1)
     }
@@ -920,6 +931,14 @@ private fun HeatmapCalendar(minutesByDay: Map<LocalDate, Long>, today: LocalDate
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(selectedYear.toString(), color = KairuText, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            YearNavButtons(selectedYear = selectedYear, currentYear = currentYear, onYearChange = onYearChange)
+        }
+
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
             val gridContent: @Composable () -> Unit = {
                 Column {
@@ -946,12 +965,10 @@ private fun HeatmapCalendar(minutesByDay: Map<LocalDate, Long>, today: LocalDate
                             Column(verticalArrangement = Arrangement.spacedBy(hmGap)) {
                                 for (d in 0 until 7) {
                                     val date = startAligned.plusDays((w * 7 + d).toLong())
-                                    val outsideYear = date.year != today.year
-                                    val future = date.isAfter(today)
-                                    val empty = outsideYear || future
-                                    val minutes = minutesByDay[date] ?: 0L
+                                    val outsideYear = date.year != selectedYear
+                                    val minutes = if (outsideYear) 0L else (minutesByDay[date] ?: 0L)
                                     val level = when {
-                                        empty || minutes == 0L -> 0
+                                        outsideYear || minutes == 0L -> 0
                                         minutes < 30 -> 1
                                         minutes < 60 -> 2
                                         minutes < 120 -> 3
@@ -962,7 +979,7 @@ private fun HeatmapCalendar(minutesByDay: Map<LocalDate, Long>, today: LocalDate
                                         minutes = minutes,
                                         cellColor = HeatmapColors[level],
                                         cellSize = hmCellSize,
-                                        empty = empty
+                                        empty = outsideYear
                                     )
                                 }
                             }
@@ -982,7 +999,6 @@ private fun HeatmapCalendar(minutesByDay: Map<LocalDate, Long>, today: LocalDate
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("${today.year}", color = KairuMuted, fontSize = 11.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("menos", color = KairuMuted, fontSize = 11.sp)
                 Spacer(Modifier.width(3.dp))

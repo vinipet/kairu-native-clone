@@ -40,6 +40,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -238,6 +240,63 @@ internal fun HeatmapDayCell(
                 .fillMaxSize()
                 .background(cellColor, RoundedCornerShape(3.dp))
         )
+    }
+}
+
+private val YearNavBg = Color(0xFF313D45)
+
+@Composable
+internal fun YearNavButtons(
+    selectedYear: Int,
+    currentYear: Int,
+    onYearChange: (Int) -> Unit
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        YearNavSquare(onClick = { onYearChange(selectedYear - 1) }) {
+            val strokePx = 2.dp.toPx()
+            val tip = Offset(size.width * 0.38f, size.height * 0.5f)
+            val top = Offset(size.width * 0.61f, size.height * 0.27f)
+            val bottom = Offset(size.width * 0.61f, size.height * 0.73f)
+            drawLine(KairuText, start = tip, end = top, strokeWidth = strokePx, cap = StrokeCap.Round)
+            drawLine(KairuText, start = tip, end = bottom, strokeWidth = strokePx, cap = StrokeCap.Round)
+        }
+        val atCurrent = selectedYear == currentYear
+        YearNavSquare(onClick = { onYearChange(currentYear) }, enabled = !atCurrent) {
+            drawCircle(
+                color = if (atCurrent) KairuMuted else KairuText,
+                radius = minOf(size.width, size.height) * 0.19f,
+                style = Stroke(width = 1.8.dp.toPx())
+            )
+        }
+        YearNavSquare(onClick = { onYearChange(selectedYear + 1) }) {
+            val strokePx = 2.dp.toPx()
+            val tip = Offset(size.width * 0.62f, size.height * 0.5f)
+            val top = Offset(size.width * 0.39f, size.height * 0.27f)
+            val bottom = Offset(size.width * 0.39f, size.height * 0.73f)
+            drawLine(KairuText, start = tip, end = top, strokeWidth = strokePx, cap = StrokeCap.Round)
+            drawLine(KairuText, start = tip, end = bottom, strokeWidth = strokePx, cap = StrokeCap.Round)
+        }
+    }
+}
+
+@Composable
+private fun YearNavSquare(
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    icon: DrawScope.() -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .width(26.dp)
+            .height(22.dp)
+            .background(YearNavBg, RoundedCornerShape(3.dp))
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize(), onDraw = icon)
     }
 }
 
@@ -918,9 +977,8 @@ private fun StatsYearTab(app: KairuApp, refreshKey: Int) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("Análise anual", color = KairuText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                AnkiButton("<", modifier = Modifier.width(48.dp)) { selectedYear -= 1 }
                 Text(selectedYear.toString(), color = KairuText, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                AnkiButton(">", modifier = Modifier.width(48.dp), enabled = selectedYear < today.year) { selectedYear += 1 }
+                YearNavButtons(selectedYear = selectedYear, currentYear = today.year, onYearChange = { selectedYear = it })
             }
         }
 
@@ -993,8 +1051,7 @@ private fun StatsYearTab(app: KairuApp, refreshKey: Int) {
                                 for (r in 0 until 7) {
                                     val date = firstMonday.plusDays((w * 7 + r).toLong())
                                     val outsideYear = date.year != selectedYear
-                                    val future = date.isAfter(today)
-                                    val mins = minByDay[date] ?: 0L
+                                    val mins = if (outsideYear) 0L else (minByDay[date] ?: 0L)
                                     val level = when {
                                         mins == 0L -> 0
                                         mins < 30 -> 1
@@ -1007,7 +1064,7 @@ private fun StatsYearTab(app: KairuApp, refreshKey: Int) {
                                         minutes = mins,
                                         cellColor = HeatmapColors[level],
                                         cellSize = hmCellSize,
-                                        empty = outsideYear || future
+                                        empty = outsideYear
                                     )
                                 }
                             }
