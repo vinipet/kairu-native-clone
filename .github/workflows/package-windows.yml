@@ -6,7 +6,7 @@ on:
       version:
         description: "Version x.y.z (numeric triplet, required by MSI/WiX)"
         required: true
-        default: "0.1.0"
+        default: "0.1.1"
       publish_release:
         description: "Also create/update GitHub Release v<version>"
         type: boolean

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Instala o PO4 Desktop como app local no Linux (menu de aplicativos + icone + JRE embutido).
 # Nao altera banco (~/.local/share/kairu) nem comandos CLI (kairu, kairu_Desk).
-# Uso: ./scripts/install-linux-local.sh [versao]   (ex: ./scripts/install-linux-local.sh 0.1.0)
+# Uso: ./scripts/install-linux-local.sh [versao]   (ex: ./scripts/install-linux-local.sh 0.1.1)
 set -euo pipefail
 
-VERSION="${1:-0.1.0}"
+VERSION="${1:-0.1.1}"
 if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Versao invalida '$VERSION'. Use x.y.z (ex: 0.1.0)." >&2
   exit 1

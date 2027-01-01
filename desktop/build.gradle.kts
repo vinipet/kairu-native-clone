@@ -19,7 +19,7 @@ dependencies {
     implementation("com.kairu:kairu-native-clone:0.0.1-SNAPSHOT")
 }
 
-val kairuVersion = providers.gradleProperty("kairuVersion").orElse("0.1.0").get()
+val kairuVersion = providers.gradleProperty("kairuVersion").orElse("0.1.1").get()
 val kairuEnv = providers.gradleProperty("kairuEnv").orElse("stable").get()
 
 compose.desktop {

@@ -34,8 +34,9 @@ else
 fi
 
 python3 - "$INPUT" "$RES_DIR" <<'PY'
+import struct
 import sys
-from PIL import Image, ImageOps
+from PIL import Image
 
 src_path, res_dir = sys.argv[1], sys.argv[2]
 im = Image.open(src_path).convert("RGBA")
@@ -48,9 +49,40 @@ square = canvas.resize((1024, 1024), resample)
 
 png_out = f"{res_dir}/icon.png"
 ico_out = f"{res_dir}/icon.ico"
+sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
+
 square.resize((512, 512), resample).save(png_out, format="PNG")
-square.save(ico_out, format="ICO", sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+
+
+def dib_entry(size: int, img: Image.Image) -> bytes:
+    bmp_header = struct.pack("<IiiHHIIiiII", 40, size, size * 2, 1, 32, 0, size * size * 4, 0, 0, 0, 0)
+    pixels = bytearray()
+    and_rows = bytearray()
+    and_stride = ((size + 31) // 32) * 4
+    px = img.load()
+    for y in range(size - 1, -1, -1):
+        row_mask = bytearray(and_stride)
+        for x in range(size):
+            r, g, b, a = px[x, y]
+            pixels.extend((b, g, r, a))
+            if a < 128:
+                row_mask[x // 8] |= 0x80 >> (x % 8)
+        and_rows.extend(row_mask)
+    return bmp_header + bytes(pixels) + bytes(and_rows)
+
+
+icons = [dib_entry(s, square.resize((s, s), resample)) for (s, _) in sizes]
+header = struct.pack("<HHH", 0, 1, len(icons))
+offset = 6 + 16 * len(icons)
+entries = bytearray()
+for (w, h), data in zip(sizes, icons):
+    wb = 0 if w >= 256 else w
+    hb = 0 if h >= 256 else h
+    entries.extend(struct.pack("<BBBBHHII", wb, hb, 0, 0, 1, 32, len(data), offset))
+    offset += len(data)
+with open(ico_out, "wb") as f:
+    f.write(header + entries + b"".join(icons))
 
 check_ico = Image.open(ico_out)
-print(f"Gerado {png_out} (512x512) e {ico_out} ({len(check_ico.ico.sizes())} tamanhos)")
+print(f"Gerado {png_out} (512x512) e {ico_out} ({len(check_ico.ico.sizes())} tamanhos, BMP/DIB)")
 PY
