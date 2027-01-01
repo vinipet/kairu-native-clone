@@ -65,13 +65,13 @@ try {
 
     Push-Location (Join-Path $repoRoot "desktop")
     try {
-        $tasks = switch ($Format) {
-            "exe"  { @("packageExe") }
-            "msi"  { @("packageMsi") }
-            "all"  { @("packageExe", "packageMsi") }
+        $packageFormats = switch ($Format) {
+            "exe"  { "exe" }
+            "msi"  { "msi" }
+            "all"  { "exe,msi" }
         }
         Write-Host "[2/3] Gerando pacotes desktop ($Format, versao $Version)..."
-        & ".\gradlew.bat" --no-daemon @tasks createDistributable "-PkairuVersion=$Version" --console=plain
+        & ".\gradlew.bat" --no-daemon packageDistributionForCurrentOS createDistributable "-PkairuVersion=$Version" "-PpackageFormats=$packageFormats" --console=plain
         if ($LASTEXITCODE -ne 0) { throw "Gradle packaging falhou (exit $LASTEXITCODE)" }
     } finally {
         Pop-Location

@@ -87,7 +87,7 @@ jobs:
       - name: Build Windows installer (.exe) and portable app
         working-directory: desktop
         shell: pwsh
-        run: .\gradlew.bat --no-daemon packageExe createDistributable "-PkairuVersion=${{ steps.resolve.outputs.version }}" --console=plain
+        run: .\gradlew.bat --no-daemon packageDistributionForCurrentOS createDistributable "-PkairuVersion=${{ steps.resolve.outputs.version }}" "-PpackageFormats=exe" --console=plain
 
       - name: Smoke test portable app
         shell: pwsh

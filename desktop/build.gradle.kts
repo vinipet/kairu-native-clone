@@ -1,4 +1,5 @@
 import org.gradle.jvm.tasks.Jar
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
     kotlin("jvm") version "2.0.21"
@@ -27,6 +28,20 @@ compose.desktop {
         jvmArgs("-Dkairu.env=$kairuEnv")
 
         nativeDistributions {
+            providers.gradleProperty("packageFormats").orNull?.let { raw ->
+                val formats = raw.split(",").map { part ->
+                    when (val f = part.trim().lowercase()) {
+                        "exe" -> TargetFormat.Exe
+                        "msi" -> TargetFormat.Msi
+                        "deb" -> TargetFormat.Deb
+                        "rpm" -> TargetFormat.Rpm
+                        "dmg" -> TargetFormat.Dmg
+                        else -> throw IllegalArgumentException("Unsupported target format: $f")
+                    }
+                }
+                targetFormats(*formats.toTypedArray())
+            }
+
             modules("java.sql", "java.naming", "jdk.charsets", "jdk.localedata")
 
             packageName = "PO4"
