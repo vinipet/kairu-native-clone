@@ -58,7 +58,40 @@ sudo ln -sfn "$TARGET_DIR" "$TMP_LINK"
 sudo mv -Tf "$TMP_LINK" /opt/po4
 
 echo "[3/3] Instalando icone e entrada no menu..."
-sudo install -Dm 644 "$REPO_ROOT/desktop/src/main/resources/icon.png" /usr/share/icons/hicolor/512x512/apps/po4.png
+ICON_PNG="$REPO_ROOT/desktop/src/main/resources/icon.png"
+ICON_TMP_DIR="$(mktemp -d)"
+python3 - "$ICON_PNG" "$ICON_TMP_DIR" <<'PY' || cp "$ICON_PNG" "$ICON_TMP_DIR/512x512.png"
+import sys
+from pathlib import Path
+from PIL import Image
+src = Image.open(sys.argv[1]).convert("RGBA")
+out = Path(sys.argv[2])
+for s in (16, 24, 32, 48, 64, 128, 256, 512):
+    img = src if s == src.width else src.resize((s, s), Image.LANCZOS)
+    img.save(out / f"{s}x{s}.png")
+PY
+[ -f "$ICON_TMP_DIR/512x512.png" ] || cp "$ICON_PNG" "$ICON_TMP_DIR/512x512.png"
+
+USER_ICON_BASE="$HOME/.local/share/icons/hicolor"
+for f in "$ICON_TMP_DIR"/*.png; do
+  sz="$(basename "$f" .png)"
+  mkdir -p "$USER_ICON_BASE/${sz}/apps"
+  cp "$f" "$USER_ICON_BASE/${sz}/apps/po4.png"
+done
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -f -t "$USER_ICON_BASE" || true
+fi
+
+for f in "$ICON_TMP_DIR"/*.png; do
+  sz="$(basename "$f" .png)"
+  sudo install -Dm 644 "$f" "/usr/share/icons/hicolor/${sz}/apps/po4.png"
+done
+rm -r "$ICON_TMP_DIR"
+
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  sudo gtk-update-icon-cache -f -t /usr/share/icons/hicolor || true
+fi
+
 sudo install -Dm 644 "$DESKTOP_TMP" /usr/share/applications/po4.desktop
 if [ -f /usr/share/applications/kairu.desktop ]; then
   sudo mv -f /usr/share/applications/kairu.desktop /usr/share/applications/kairu.desktop.bak
