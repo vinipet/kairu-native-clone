@@ -24,7 +24,7 @@ val kairuEnv = providers.gradleProperty("kairuEnv").orElse("stable").get()
 
 compose.desktop {
     application {
-        mainClass = "MainKt"
+        mainClass = "PO4"
         jvmArgs("-Dkairu.env=$kairuEnv")
 
         nativeDistributions {

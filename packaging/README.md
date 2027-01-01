@@ -75,6 +75,6 @@ Saída copiada para `dist\windows\` (instalador `.exe` + `.zip` portátil). Use 
 
 - Builda `createDistributable` com JDK 21.
 - Copia o bundle para `/opt/po4-<versao>` (sem apagar versões antigas) e atualiza o symlink `/opt/po4` de forma atômica.
-- Instala `/usr/share/applications/po4.desktop` (`Name=PO4`, `StartupWMClass=MainKt` — WM_CLASS real verificado via `xprop`) + ícone em `/usr/share/icons/hicolor/512x512/apps/po4.png`.
+- Instala `/usr/share/applications/po4.desktop` (`Name=PO4`, `StartupWMClass=PO4` — WM_CLASS real verificado via `xprop`) + ícone em vários tamanhos em hicolor com `icon-theme.cache` atualizado.
 - Se existir a entrada antiga quebrada `/usr/share/applications/kairu.desktop`, move para `kairu.desktop.bak` (reversível) para não duplicar ícone no menu.
 - Abre pelo menu de aplicativos ("PO4") ou `/opt/po4/bin/PO4`. Continua independente do `~/bin/kairu` (que aponta pro uber jar `kairu-desktop-linux-x64-1.0.0.jar` em `desktop/build/compose/jars/`).

@@ -46,7 +46,7 @@ Exec=/opt/po4/bin/PO4
 Icon=po4
 Terminal=false
 StartupNotify=true
-StartupWMClass=MainKt
+StartupWMClass=PO4
 Categories=Education;Utility;
 EOF
 
